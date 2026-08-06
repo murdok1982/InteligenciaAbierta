@@ -6,7 +6,7 @@ import { ConflictProvider } from "@/lib/conflicts/context";
 export const metadata: Metadata = {
   title: "IRONSIGHT // OSINT Command Center",
   description:
-    "Real-time OSINT dashboard aggregating free, public open-source intelligence across two conflict theaters (Iran/Israel and Russia/Ukraine): news, Telegram, air-raid alerts, live drone/missile tracking, military aircraft, naval, markets, and satellite thermal detection. All data belongs to its respective providers.",
+    "Real-time OSINT dashboard aggregating free, public open-source intelligence across three conflict theaters (Iran/Israel, Russia/Ukraine and Taiwan/China): news, Telegram, air-raid alerts, live drone/missile tracking, military aircraft, naval, markets, and satellite thermal detection. All data belongs to its respective providers. Maintained and extended by Gustavo Lobato.",
   applicationName: "IRONSIGHT",
   keywords: [
     "OSINT",

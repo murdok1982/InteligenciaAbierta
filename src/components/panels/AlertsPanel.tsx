@@ -228,7 +228,9 @@ export default function AlertsPanel() {
             </div>
             <div className="text-sm font-bold text-[var(--green)] mb-1">ALL CLEAR</div>
             <div className="text-[9px] text-[var(--text-secondary)] text-center">
-              No active alerts from {alertSystemName}
+              {config.server.alertProvider
+                ? `No active alerts from ${alertSystemName}`
+                : `No public air-raid siren feed available for this theater`}
             </div>
             <div className="text-[8px] text-[var(--text-secondary)] mt-2">
               Polling every 5s • Last: {data?.lastChecked ? new Date(data.lastChecked).toLocaleTimeString() : '...'}

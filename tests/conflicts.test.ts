@@ -9,10 +9,11 @@ import {
 } from '@/lib/conflicts';
 
 describe('registro de conflictos', () => {
-  it('contiene los dos teatros esperados', () => {
+  it('contiene los tres teatros esperados', () => {
     expect(CONFLICT_KEYS).toContain('iran-israel');
     expect(CONFLICT_KEYS).toContain('russia-ukraine');
-    expect(CONFLICT_KEYS).toHaveLength(2);
+    expect(CONFLICT_KEYS).toContain('taiwan-china');
+    expect(CONFLICT_KEYS).toHaveLength(3);
   });
 
   it('cada config tiene client y server completos', () => {
@@ -31,6 +32,7 @@ describe('isConflictKey', () => {
   it('acepta claves válidas', () => {
     expect(isConflictKey('iran-israel')).toBe(true);
     expect(isConflictKey('russia-ukraine')).toBe(true);
+    expect(isConflictKey('taiwan-china')).toBe(true);
   });
 
   it('rechaza valores inválidos', () => {

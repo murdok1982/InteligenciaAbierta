@@ -8,7 +8,7 @@
 // BOTH client components (via the conflict context) and server API routes
 // (via the ?conflict= query param). Keep it free of client-only imports.
 
-export type ConflictKey = 'iran-israel' | 'russia-ukraine';
+export type ConflictKey = 'iran-israel' | 'russia-ukraine' | 'taiwan-china';
 
 export interface MapCity {
   name: string;

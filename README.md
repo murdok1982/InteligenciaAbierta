@@ -23,10 +23,13 @@ If you want something like IRONSIGHT built for your domain, [get in touch](https
 
 Real-time OSINT command center for monitoring active conflicts. A single dashboard that aggregates open-source intelligence from news, Telegram, military tracking, financial markets, satellite thermal data, and live air-threat feeds.
 
-**Two theaters, one dashboard.** A toggle in the header flips the entire dashboard between:
+> **Maintenance & enhancements:** this project is actively maintained by **Gustavo Lobato**, who has **corrected defects (fallos)** and **extended capabilities (capacidades)** — including the OSINT map layers, live alert push, history/replay, naval AIS, NOTAM airspace closures, source health, OSINT export, and the Taiwan/China theater. See [Recent Improvements & Fixes](#recent-improvements--fixes).
+
+**Three theaters, one dashboard.** A toggle in the header flips the entire dashboard between:
 
 - **Iran / Israel** — the Middle East theater (default)
 - **Russia / Ukraine** — the Eastern Europe theater
+- **Taiwan / China** — the Taiwan-Strait theater
 
 Every panel, map layer, and data feed re-points to the selected conflict. Your choice is remembered across reloads.
 
@@ -36,9 +39,9 @@ Built with Next.js, TypeScript, Tailwind CSS, and Leaflet. **No API keys require
 
 ## Features
 
-- **Conflict Toggle** — Switch the whole dashboard between the Iran/Israel and Russia/Ukraine theaters; selection persists in the browser
+- **Conflict Toggle** — Switch the whole dashboard between the Iran/Israel, Russia/Ukraine and Taiwan/China theaters; selection persists in the browser
 - **Live Intel Feed** — Per-theater RSS news aggregation with relevance filtering and sports/entertainment noise removal
-- **Telegram OSINT** — Public Telegram channels scraped in real time with auto-translation (Hebrew/Arabic/Farsi and Ukrainian/Russian Cyrillic)
+- **Telegram OSINT** — Public Telegram channels scraped in real time with auto-translation (Hebrew/Arabic/Farsi, Ukrainian/Russian Cyrillic, and Chinese where relevant)
 - **Theater Map** — Interactive Leaflet map with military aircraft, naval vessels, strike markers from news and Telegram, missile trajectory arcs, range rings, country-border overlay, and a distance-measurement tool
 - **Live Drone / Missile Tracker** *(Russia/Ukraine)* — Real-time Shahed drone, cruise/ballistic missile, and glide-bomb (KAB) tracks with heading, movement trails, and confidence, rendered on the map and listed in the alert panel
 - **Air-Raid Alert Status** — Israeli Home Front Command (Pikud HaOref) sirens for the Middle East, and Ukrainian oblast air-raid alerts for Eastern Europe, with audio notifications and on-map sirens/arcs
@@ -109,6 +112,12 @@ BBC Middle East, New York Times Middle East, Al Jazeera, Reuters World, CNN Midd
 BBC Europe, New York Times Europe, Al Jazeera, Reuters World, Fox News World, Wall Street Journal, Kyiv Independent, Ukrainska Pravda (EN), Kyiv Post, The New Voice of Ukraine (NV), Ukrinform, TASS, RT, The Moscow Times, Meduza (EN), Breaking Defense, Military Times, War on the Rocks, U.S. DoD, and war-scoped Google News searches.
 </details>
 
+<details>
+<summary><strong>Taiwan / China theater</strong></summary>
+
+Taipei Times, Focus Taiwan (CNA), South China Morning Post, BBC China, New York Times Asia-Pacific, Al Jazeera, Reuters World, Fox News World, Wall Street Journal, Breaking Defense, Military Times, War on the Rocks, U.S. DoD, and Taiwan-Strait-scoped Google News searches.
+</details>
+
 ### Telegram Channels
 
 Public channels only, scraped via Telegram's public embed endpoint. Channels are periodically activity-checked; the Russia/Ukraine set was last verified for recent activity in July 2026.
@@ -133,6 +142,12 @@ IDF Official, Rocket Alert, Alert Israel, Times of Israel, Abu Ali Express, OSIN
 **Independent Russian journalists / outlets:** Meduza, Astra, Mediazona, Agentstvo, Holod, Maxim Katz.
 
 **OSINT aggregators:** OSINT Defender, War Monitor, DeepState UA, Rybar.
+</details>
+
+<details>
+<summary><strong>Taiwan / China theater</strong></summary>
+
+International OSINT aggregators plus Asia-defense watchers (OSINT Defender, War Monitor, Naval News, SeaWaves, Global Times). This set is a starting point — public channels on the strait change often, so verify activity before relying on it.
 </details>
 
 ### Polling Intervals
@@ -236,6 +251,9 @@ Shared infrastructure:
 
 ## Recent Improvements & Fixes
 
+*Work carried out by Gustavo Lobato — corrections and capability extensions.*
+
+- **Third theater: Taiwan / China** — new theater config with its own map center, cities, launch sites, strike geocoding, naval vessels, NOTAM locations, ACLED countries, RSS/TG sources and a TAIWAN / CHINA toggle button; air-raid panel shows a clear note since no free siren feed exists for it.
 - **New map layers** — Global unrest (GDELT), earthquakes (USGS) and curated conflict events (ACLED, optional) as toggleable Leaflet layers with per-event popups, colors and radius scaling.
 - **Live naval AIS** — optional aisstream.io WebSocket feed merged into the naval tracker; `type`, speed/course and MMSI shown, stale tracks dropped.
 - **Airspace closures** — optional FAA NOTAM feed surfaces closure/restricted-airspace NOTAMs per theater in the MIL AIRSPACE panel.
