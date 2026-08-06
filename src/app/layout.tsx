@@ -20,6 +20,7 @@ export const metadata: Metadata = {
     "drone tracker",
   ],
   authors: [{ name: "Nobler Works", url: "https://noblerworks.com/" }],
+  icons: [{ rel: "icon", url: "/favicon.svg", type: "image/svg+xml" }],
 };
 
 export default function RootLayout({
