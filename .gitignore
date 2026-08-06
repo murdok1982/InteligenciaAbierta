@@ -16,6 +16,10 @@ tsconfig.tsbuildinfo
 .env.production
 .env.development
 
+# historial local (DATA_DIR)
+data-history/
+coverage/
+
 # debug
 npm-debug.log*
 

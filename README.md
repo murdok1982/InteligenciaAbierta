@@ -52,6 +52,15 @@ Built with Next.js, TypeScript, Tailwind CSS, and Leaflet. **No API keys require
 - **Prediction Markets** — Live Polymarket odds relevant to the selected conflict
 - **Energy Markets** — WTI, Brent, natural gas, heating oil, gasoline via Yahoo Finance
 - **Satellite Thermal Detect** — NASA FIRMS fire/explosion detection, region-filtered per theater
+- **Global Unrest Layer** *(GDELT)* — 24h protest/riot/unrest events worldwide as a toggleable map layer
+- **Earthquake Layer** *(USGS)* — M4.5+ events in the last 24h; theater events highlighted
+- **Curated Conflict Events** *(ACLED, optional)* — analyst-curated battle/explosion/civilian-violence events for the theater (needs free API key)
+- **Live Naval AIS** *(aisstream.io, optional)* — real military-vessel positions merged into the naval tracker (needs free API key)
+- **Airspace Closures / NOTAM** *(FAA, optional)* — closure and restricted-airspace NOTAMs per theater in the MIL AIRSPACE panel (needs free API key)
+- **Alert Push (SSE)** — air-raid alerts stream over Server-Sent Events with automatic polling fallback and browser notifications
+- **History & Replay** *(optional)* — set `DATA_DIR` to persist alerts/strikes/drones/fires as JSONL and replay the last 24h on `/replay` with a time slider
+- **Source Health** — `/api/health` probes all upstreams and the footer shows a live status dot
+- **OSINT Export** — one-click GeoJSON/JSON snapshot of alerts, fires, drones and ships (`/api/export`)
 
 ## Data Sources
 
@@ -69,6 +78,11 @@ Built with Next.js, TypeScript, Tailwind CSS, and Leaflet. **No API keys require
 | Tzeva Adom | Israeli missile/rocket/drone alerts | Community mirror of Pikud HaOref | Free, no key |
 | alerts.com.ua | Ukrainian oblast air-raid alerts (EN names) | alerts.com.ua | Free, no key |
 | Neptun | Ukraine real-time drone/missile/KAB tracks | neptun.in.ua | Free, no key |
+| GDELT GEO 2.0 | Global protest/riot/unrest events (24h) | GDELT Project | Free, no key |
+| USGS | Global earthquake events (M4.5+, 24h) | USGS | Free, no key |
+| aisstream.io | Live vessel AIS positions (military ships) | aisstream.io | Free key |
+| ACLED | Analyst-curated conflict-event dataset (7d) | ACLED | Free key |
+| FAA | Airspace-closure NOTAMs | FAA External API | Free key |
 | Google News RSS | Keyword/location-scoped news aggregation | Google | Free, no key |
 | Google Translate | Hebrew/Arabic/Farsi + Ukrainian/Russian translation | Google (unofficial) | Free, no key |
 | Telegram | Public channel posts via embed scraping | Telegram | Free, no key |
@@ -135,10 +149,26 @@ IDF Official, Rocket Alert, Alert Israel, Times of Israel, Abu Ali Express, OSIN
 | Naval | 5 minutes |
 | Markets, Oil, Crypto & Polymarket | 10 minutes |
 | Fires (NASA FIRMS) | 10 minutes |
+| Global unrest layer (GDELT) | 10 minutes |
+| Curated events (ACLED) | On theater toggle / 15 minutes |
+| Airspace closures (NOTAM) | 15 minutes |
+| Earthquakes (USGS) | 15 minutes |
+| Live naval AIS (aisstream) | Push (WebSocket), stale >30 min dropped |
+| Air-raid alerts push (SSE) | 15 seconds server push |
+| Source health | 60 seconds |
 
 ## Getting Started
 
 **Prerequisite:** Node.js 22 (see [`.nvmrc`](.nvmrc); run `nvm use` if you use nvm). No API keys or environment variables required.
+
+Optional environment variables unlock extra capabilities (see [`.env.example`](.env.example)):
+
+| Variable | Unlocks |
+|----------|---------|
+| `DATA_DIR` | History persistence + `/replay` time-slider page |
+| `AISSTREAM_API_KEY` | Live naval AIS positions (aisstream.io, free) |
+| `ACLED_API_KEY` + `ACLED_EMAIL` | Curated conflict-events map layer (ACLED, free) |
+| `FAA_NOTAM_CLIENT_ID` + `FAA_NOTAM_CLIENT_SECRET` | Airspace-closure NOTAMs (FAA, free) |
 
 ```bash
 npm install   # or: npm ci
@@ -153,6 +183,17 @@ To build for production:
 npm run build
 npm start
 ```
+
+## Development
+
+```bash
+npm run lint        # ESLint 9 (flat config)
+npm run typecheck   # tsc --noEmit
+npm test            # Vitest (unit tests for schemas, cache, classification, history)
+npm run build       # Production build
+```
+
+CI runs all of the above automatically on every push to `main` (see `.github/workflows/ci.yml`).
 
 ## Run with Docker
 
@@ -184,6 +225,26 @@ To use a different host port, map it (e.g. `-p 8080:3000`) or edit the `ports` m
 ## Architecture
 
 Each conflict is a config object under `src/lib/conflicts/` describing everything theater-specific (map center/cities, keywords, RSS feeds, Telegram channels, alert provider, bounding boxes, etc.). A React context (`useConflict`) exposes the active conflict to the UI, and a `useConflictFeed` hook appends the selected conflict to every API request so the routes serve the right theater. Adding a new conflict is mostly a matter of adding a config file and registering it.
+
+Shared infrastructure:
+
+- **`src/lib/alertProviders.ts`** — single source of truth for air-raid alerts (per-theater provider, 90 s sticky cache). Used by the REST endpoint, the SSE stream, the OSINT export, and the history recorder, so they can never drift apart.
+- **`src/lib/history.ts`** — append-only JSONL persistence (`DATA_DIR`); one file per type per day, 7-day retention, writes serialized per file. Powers `/api/history` and the `/replay` page.
+- **`src/lib/ais.ts`** — optional singleton WebSocket to aisstream.io that merges live military vessels into `/api/ships`; auto-reconnects and drops stale (>30 min) positions.
+- **`src/proxy.ts`** — Next.js 16 middleware (the `middleware.ts` successor) enforcing an in-memory sliding-window rate limit on `/api/*`.
+- **`src/lib/schemas.ts`** — Zod schemas validating every upstream payload (GeoJSON, ACLED, USGS, NOTAM) before it reaches the UI.
+
+## Recent Improvements & Fixes
+
+- **New map layers** — Global unrest (GDELT), earthquakes (USGS) and curated conflict events (ACLED, optional) as toggleable Leaflet layers with per-event popups, colors and radius scaling.
+- **Live naval AIS** — optional aisstream.io WebSocket feed merged into the naval tracker; `type`, speed/course and MMSI shown, stale tracks dropped.
+- **Airspace closures** — optional FAA NOTAM feed surfaces closure/restricted-airspace NOTAMs per theater in the MIL AIRSPACE panel.
+- **Alert push** — `/api/alerts/stream` SSE transport (15 s) with automatic REST-polling fallback; browser notifications fire on **new** active alerts, not just CLEAR→ACTIVE transitions; the feed keeps running with the tab hidden.
+- **History & replay** — alerts/strikes/drones/fires persisted as JSONL (7-day retention) and a `/replay` time-slider page over the last 24 h.
+- **Source health** — `/api/health` probes all upstreams; the footer shows a live OK/degraded/down dot with per-source tooltip.
+- **OSINT export** — one-click GeoJSON/JSON snapshot (`/api/export`).
+- **Fixes** — `next.config.ts` cleaned up (removed stale `experimental` flag; `standalone` kept); NOTAM route type-predicate bug and `useAlertFeed` set-state-in-effect lint error fixed; history reader made day-bounded so queries never iterate from epoch.
+- **Tooling** — ESLint 9 flat config, `npm run typecheck`, Vitest suite (53 tests) and a GitHub Actions CI pipeline.
 
 ## Credits & Attribution
 

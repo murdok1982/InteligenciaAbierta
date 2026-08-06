@@ -28,6 +28,12 @@ interface FlightDataResponse {
   updated: string;
 }
 
+interface NotamData {
+  enabled: boolean;
+  notams: { location: string; id: string; text: string; effective: string; expires: string }[];
+  closures: number;
+}
+
 const TYPE_COLORS: Record<string, string> = {
   'RQ-4 Global Hawk (ISR)': 'var(--red)',
   'ISR Drone (UAV)': 'var(--red)',
@@ -63,6 +69,8 @@ function focusOnMapTarget(id: string, lat: number, lon: number, type: 'aircraft'
 
 export default function FlightsPanel() {
   const { data, loading } = useConflictFeed<FlightDataResponse>('/api/flights', 180000);
+  const { data: notamData } = useConflictFeed<NotamData>('/api/notams', 900000);
+  const notams = notamData?.enabled ? notamData.notams : [];
 
   // Group by type
   const byType: Record<string, number> = {};
@@ -80,6 +88,22 @@ export default function FlightsPanel() {
         </span>
       </div>
       <div className="flex-1 overflow-y-auto">
+        {notams.length > 0 && (
+          <div className="border-b border-[var(--border-color)]">
+            <div className="px-3 py-1 text-[9px] tracking-widest bg-[var(--bg-panel-header)]" style={{ color: 'var(--amber)' }}>
+              AIRSPACE CLOSURES / NOTAM // {notams.length}
+            </div>
+            {notams.slice(0, 6).map(n => (
+              <div key={n.id} className="data-row">
+                <div className="flex items-center justify-between mb-0.5">
+                  <span className="text-[10px] font-mono font-bold" style={{ color: 'var(--amber)' }}>{n.location}</span>
+                  {n.expires && <span className="text-[8px] text-[var(--text-secondary)]">until {n.expires.slice(0, 10)}</span>}
+                </div>
+                <div className="text-[9px] text-[var(--text-secondary)] leading-snug">{n.text}</div>
+              </div>
+            ))}
+          </div>
+        )}
         {loading ? (
           <div className="space-y-2 p-3">
             {[...Array(5)].map((_, i) => (

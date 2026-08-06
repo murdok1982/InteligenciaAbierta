@@ -325,5 +325,8 @@ export const iranIsrael: ConflictConfig = {
 
     alertProvider: 'tzevaadom',
     // No free real-time drone-track source for this theater
+
+    notamLocations: ['LLBG', 'OIII', 'OLBA', 'OSDI', 'OJAI', 'HECA'],
+    acledCountries: ['Iran', 'Israel', 'Lebanon', 'Syria', 'Yemen', 'Iraq', 'Palestine'],
   },
 };

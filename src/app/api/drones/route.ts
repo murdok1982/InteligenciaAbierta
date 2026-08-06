@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
-import { fetchWithTimeout } from '@/lib/fetcher';
+import { fetchUpstream } from '@/lib/upstream';
 import { translateFreeText } from '@/lib/hebrew';
 import { getConflictFromRequest } from '@/lib/conflicts';
+import { neptunMarkerSchema, type NeptunMarker } from '@/lib/schemas';
+import { threatMeta } from '@/lib/classify';
+import { TtlCache } from '@/lib/cache';
+import { recordHistory } from '@/lib/history';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,25 +31,13 @@ interface Drone {
   trail: [number, number][];
 }
 
-// Classify a track into a display label + color. Neptun's threat_type is coarse
-// (only "shahed" / "raketa"), so we also inspect the original Ukrainian text
-// (e.g. "Керована авіабомба" = guided aerial bomb / KAB).
-function threatMeta(type: string, text: string): { label: string; color: string } {
-  const s = `${type || ''} ${text || ''}`.toLowerCase();
-  if (/shahed|бпла|дрон|\buav\b|герань|geran/.test(s)) return { label: 'Shahed Drone', color: '#ff3366' };
-  if (/розвід|развед|rozved|recon/.test(s)) return { label: 'Recon UAV', color: '#ff9900' };
-  if (/баліст|балист|balist|iskander|іскандер|кинжал|кинджал|kinzhal/.test(s)) return { label: 'Ballistic Missile', color: '#ff33cc' };
-  if (/авіабомб|авиабомб|керована авіа|guided.*bomb|\bkab\b|\bкаб\b/.test(s)) return { label: 'Guided Bomb (KAB)', color: '#ffaa00' };
-  if (/крилат|крылат|cruise|калібр|калибр|kalibr|раке|raket|missile|ракет|kh-?\d|х-?\d/.test(s)) return { label: 'Cruise Missile', color: '#ff0044' };
-  if (/зліт|взлет|пуск|launch|takeoff|міг|\bmig\b|ту-?95|tu-?95/.test(s)) return { label: 'Launch / Takeoff', color: '#ffcc00' };
-  return { label: 'Air Threat', color: '#ff6600' };
-}
-
 // Translation cache — Ukrainian place/text strings repeat across polls.
-const trCache: Record<string, string> = {};
+// Acotada (LRU) para no crecer sin límite; solo se cachean éxitos.
+const trCache = new TtlCache<string>(5000, 24 * 60 * 60_000);
 async function tr(text: string): Promise<string> {
   if (!text) return '';
-  if (trCache[text]) return trCache[text];
+  const hit = trCache.get(text);
+  if (hit !== undefined) return hit;
   // Only hit the translator for Cyrillic text
   if (!/[Ѐ-ӿ]/.test(text)) return text;
   try {
@@ -53,7 +45,7 @@ async function tr(text: string): Promise<string> {
     // Only cache genuine translations — never cache a failure (returns input),
     // so a cold-start timeout retries on the next poll instead of sticking.
     if (out && out !== text) {
-      trCache[text] = out;
+      trCache.set(text, out);
       return out;
     }
     return text;
@@ -62,24 +54,8 @@ async function tr(text: string): Promise<string> {
   }
 }
 
-interface NeptunMarker {
-  id?: string;
-  track_id?: string;
-  lat?: number;
-  lng?: number;
-  threat_type?: string;
-  place?: string;
-  region?: string;
-  text?: string;
-  date?: string;
-  count?: number;
-  course_bearing?: number;
-  confidence_0_100?: number;
-  positions?: { lat: number; lng: number }[];
-}
-
 export async function GET(req: Request) {
-  const { server } = getConflictFromRequest(req);
+  const { key, server } = getConflictFromRequest(req);
 
   // No drone source for this theater — return empty (panel/layer stays quiet)
   if (server.droneProvider !== 'neptun') {
@@ -87,14 +63,19 @@ export async function GET(req: Request) {
   }
 
   try {
-    const res = await fetchWithTimeout('https://neptun.in.ua/api/data', {
+    const res = await fetchUpstream('https://neptun.in.ua/api/data', {
       timeout: 10000,
       headers: { 'User-Agent': 'IronSight/1.0', 'Accept': 'application/json' },
     });
     if (!res.ok) throw new Error(`Neptun HTTP ${res.status}`);
     const data = await res.json();
-    const markers: NeptunMarker[] = Array.isArray(data?.markers) ? data.markers
+    const rawMarkers: unknown[] = Array.isArray(data?.markers) ? data.markers
       : Array.isArray(data?.tracks) ? data.tracks : [];
+
+    const markers: NeptunMarker[] = rawMarkers
+      .map(m => neptunMarkerSchema.safeParse(m))
+      .filter(r => r.success)
+      .map(r => r.data);
 
     const drones: Drone[] = await Promise.all(
       markers
@@ -124,11 +105,16 @@ export async function GET(req: Request) {
         })
     );
 
+    if (drones.length > 0) {
+      recordHistory('drones', key, drones);
+    }
+
     return NextResponse.json({
       drones,
       count: drones.length,
       ballisticThreat: !!data?.ballistic_threat,
       source: 'Neptun',
+      stale: res.headers.get('x-ironsight-stale') === '1',
       updated: new Date().toISOString(),
     }, {
       headers: { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=10' },

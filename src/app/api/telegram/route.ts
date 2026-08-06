@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { translateFreeText } from '@/lib/hebrew';
 import { getConflictFromRequest } from '@/lib/conflicts';
+import { TtlCache } from '@/lib/cache';
 
 // Detect non-Latin scripts (Hebrew, Arabic, Farsi, Cyrillic, etc.)
 function hasNonLatinText(text: string): boolean {
@@ -23,14 +24,15 @@ interface TelegramPost {
   url: string;
 }
 
-// Persist latest known post IDs across requests (in-memory cache)
-const latestKnownIds: Record<string, number> = {};
-// Cache of fetched posts so we don't re-fetch
-const postCache: Record<string, { text: string; date: string }> = {};
+// Persist latest known post IDs across requests (caché en proceso, acotada)
+const latestKnownIds = new TtlCache<number>(500, 24 * 60 * 60_000);
+// Cache of fetched posts so we don't re-fetch (los posts son inmutables)
+const postCache = new TtlCache<{ text: string; date: string }>(10_000, 7 * 24 * 60 * 60_000);
 
 async function fetchPost(channel: string, postId: number): Promise<{ text: string; date: string } | null> {
   const cacheKey = `${channel}/${postId}`;
-  if (postCache[cacheKey]) return postCache[cacheKey];
+  const hit = postCache.get(cacheKey);
+  if (hit !== undefined) return hit;
 
   try {
     const res = await fetch(`https://t.me/${channel}/${postId}?embed=1&mode=tme`, {
@@ -67,7 +69,7 @@ async function fetchPost(channel: string, postId: number): Promise<{ text: strin
     }
 
     const result = { text, date };
-    postCache[cacheKey] = result;
+    postCache.set(cacheKey, result);
     return result;
   } catch {
     return null;
@@ -76,7 +78,7 @@ async function fetchPost(channel: string, postId: number): Promise<{ text: strin
 
 // On first call, find latest post via binary search. After that, just check ahead.
 async function findLatestPostId(channel: string): Promise<number> {
-  const known = latestKnownIds[channel];
+  const known = latestKnownIds.get(channel);
 
   if (known) {
     // Check up to 20 ahead in parallel for new posts
@@ -91,7 +93,7 @@ async function findLatestPostId(channel: string): Promise<number> {
         highest = r.value;
       }
     }
-    latestKnownIds[channel] = highest;
+    latestKnownIds.set(channel, highest);
     return highest;
   }
 
@@ -126,12 +128,12 @@ async function findLatestPostId(channel: string): Promise<number> {
   for (let i = high; i >= low; i--) {
     const result = await fetchPost(channel, i);
     if (result) {
-      latestKnownIds[channel] = i;
+      latestKnownIds.set(channel, i);
       return i;
     }
   }
 
-  latestKnownIds[channel] = low;
+  latestKnownIds.set(channel, low);
   return low;
 }
 

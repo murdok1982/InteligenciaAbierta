@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 
-import { fetchWithTimeout } from '@/lib/fetcher';
+import { fetchUpstream } from '@/lib/upstream';
 import { getConflictFromRequest } from '@/lib/conflicts';
+import { recordHistory } from '@/lib/history';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,13 +10,13 @@ export const dynamic = 'force-dynamic';
 // Detects thermal anomalies from satellites - includes fires AND large explosions
 // Free, no API key needed for the open data CSV
 export async function GET(req: Request) {
-  const { server } = getConflictFromRequest(req);
+  const { key, server } = getConflictFromRequest(req);
   const bbox = server.firesBBox;
   try {
     // Download global 24h fire data and filter to Middle East region
     const url = 'https://firms.modaps.eosdis.nasa.gov/data/active_fire/suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Global_24h.csv';
 
-    const res = await fetchWithTimeout(url, { timeout: 30000 });
+    const res = await fetchUpstream(url, { timeout: 30000 });
     if (!res.ok) throw new Error('FIRMS data download failed');
 
     const text = await res.text();
@@ -76,6 +77,12 @@ export async function GET(req: Request) {
     const total = events.length;
     const highIntensity = events.filter(e => e!.intensity === 'high' || e!.intensity === 'extreme').length;
     const possibleExplosions = events.filter(e => e!.possibleExplosion).length;
+
+    // Historial: solo eventos de alta intensidad o posibles explosiones
+    const notable = events.filter(e => e!.intensity === 'high' || e!.intensity === 'extreme' || e!.possibleExplosion);
+    if (notable.length > 0) {
+      recordHistory('fires', key, notable);
+    }
 
     return NextResponse.json({
       total,

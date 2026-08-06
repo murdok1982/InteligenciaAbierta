@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { fetchWithTimeout, parseXML, getTextContent } from '@/lib/fetcher';
+import { parseXML, getTextContent } from '@/lib/fetcher';
+import { fetchUpstream } from '@/lib/upstream';
 import { isHebrew, translateFreeText } from '@/lib/hebrew';
 import { getConflictFromRequest } from '@/lib/conflicts';
 import type { NewsItem } from '@/types';
@@ -10,7 +11,7 @@ export const revalidate = 0;
 
 async function fetchRSS(feedUrl: string, source: string): Promise<NewsItem[]> {
   try {
-    const res = await fetchWithTimeout(feedUrl, {
+    const res = await fetchUpstream(feedUrl, {
       timeout: 8000,
       headers: {
         'User-Agent': 'IronSight/1.0 RSS Reader',
@@ -38,7 +39,7 @@ async function fetchRSS(feedUrl: string, source: string): Promise<NewsItem[]> {
 
       let title = getTextContent(item, 'title');
       let link = getTextContent(item, 'link');
-      let pubDate = getTextContent(item, 'pubDate') || getTextContent(item, 'published') || getTextContent(item, 'updated');
+      const pubDate = getTextContent(item, 'pubDate') || getTextContent(item, 'published') || getTextContent(item, 'updated');
 
       // For Atom feeds, link is in href attribute
       if (!link) {

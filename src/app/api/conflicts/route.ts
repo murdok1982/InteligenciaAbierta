@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { fetchWithTimeout, parseXML, getTextContent } from '@/lib/fetcher';
+import { parseXML, getTextContent } from '@/lib/fetcher';
+import { fetchUpstream } from '@/lib/upstream';
 import { getConflictFromRequest } from '@/lib/conflicts';
 import type { ConflictEvent } from '@/types';
 
@@ -16,7 +17,7 @@ export async function GET(req: Request) {
   const results = await Promise.allSettled(
     queries.map(async (query) => {
       const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`;
-      const res = await fetchWithTimeout(url, { timeout: 8000 });
+      const res = await fetchUpstream(url, { timeout: 8000 });
       if (!res.ok) return [];
 
       const text = await res.text();

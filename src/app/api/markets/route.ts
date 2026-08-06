@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
-import { fetchWithTimeout } from '@/lib/fetcher';
+import { fetchUpstream } from '@/lib/upstream';
+import { yahooChartSchema } from '@/lib/schemas';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,13 +21,16 @@ const SYMBOLS = [
 
 async function fetchYahoo(sym: string) {
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=5d`;
-  const res = await fetchWithTimeout(url, {
+  const res = await fetchUpstream(url, {
     timeout: 8000,
     headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+    breakerKey: 'query1.finance.yahoo.com',
   });
   if (!res.ok) throw new Error('Failed');
-  const data = await res.json();
-  return data?.chart?.result?.[0]?.meta;
+  const raw: unknown = await res.json();
+  const parsed = yahooChartSchema.safeParse(raw);
+  if (!parsed.success) throw new Error('Invalid chart payload');
+  return parsed.data.chart.result?.[0]?.meta;
 }
 
 export async function GET() {

@@ -174,11 +174,17 @@ export interface ServerConfig {
   ships: StaticShip[];
   shipRegions: string[];
 
-  // alerts route: which provider drives the air-raid feed
-  alertProvider: 'tzevaadom' | 'alertsua';
+  // alerts route: which provider drives the air-raid feed (undefined = no free source)
+  alertProvider?: 'tzevaadom' | 'alertsua';
 
   // drones route: real-time drone/missile track provider (undefined = none)
   droneProvider?: 'neptun';
+
+  // notams route: ICAO locations to query (FAA NOTAM API; needs env keys)
+  notamLocations?: string[];
+
+  // acled route: countries to filter events (ACLED API; needs env keys)
+  acledCountries?: string[];
 }
 
 export interface ConflictConfig {

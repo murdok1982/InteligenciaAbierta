@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useConflictFeed } from '@/lib/hooks';
+import { useAlertFeed, useConflictFeed } from '@/lib/hooks';
 import { useConflict } from '@/lib/conflicts/context';
 import { playAlertSound } from '@/lib/generateAlert';
 
@@ -48,10 +48,11 @@ const TYPE_ICONS: Record<string, string> = {
 export default function AlertsPanel() {
   const { config } = useConflict();
   const alertSystemName = config.client.alertSystemName;
-  const { data, loading } = useConflictFeed<AlertData>('/api/alerts', 15000);
+  const { data, loading } = useAlertFeed<AlertData>();
   const { data: droneData } = useConflictFeed<DroneData>('/api/drones', 20000);
   const drones = droneData?.drones || [];
   const prevStatus = useRef<string>('CLEAR');
+  const seenAlertIds = useRef<Set<string>>(new Set());
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [hasInteracted, setHasInteracted] = useState(false);
 
@@ -70,24 +71,29 @@ export default function AlertsPanel() {
     };
   }, []);
 
-  // Play sound when status changes to ACTIVE
+  // Play sound + notify when new alerts arrive (transition or new IDs while ACTIVE)
   useEffect(() => {
     if (!data) return;
 
-    if (data.status === 'ACTIVE' && prevStatus.current === 'CLEAR' && soundEnabled && hasInteracted) {
-      // Play urgent sound for new alerts
-      playAlertSound('urgent');
+    const currentIds = new Set(data.alerts.filter(a => a.active).map(a => a.id));
+    const newIds = [...currentIds].filter(id => !seenAlertIds.current.has(id));
+    const isTransition = data.status === 'ACTIVE' && prevStatus.current === 'CLEAR';
 
-      // Also send browser notification if permitted
-      if (Notification.permission === 'granted') {
+    if (newIds.length > 0 && (isTransition || prevStatus.current === 'ACTIVE')) {
+      if (soundEnabled && hasInteracted) {
+        playAlertSound('urgent');
+      }
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        const first = data.alerts.find(a => a.id === newIds[0]);
         new Notification('IRONSIGHT ALERT', {
-          body: `${data.activeCount} active alert(s) - ${data.alerts[0]?.type}: ${data.alerts[0]?.threat}`,
-          icon: '/favicon.ico',
+          body: `${newIds.length} new alert(s) - ${first?.type ?? ''}: ${first?.threat ?? ''} (${first?.locations.join(', ') ?? ''})`,
+          icon: '/favicon.svg',
           tag: 'ironsight-alert',
         });
       }
     }
 
+    seenAlertIds.current = currentIds;
     prevStatus.current = data.status;
   }, [data, soundEnabled, hasInteracted]);
 

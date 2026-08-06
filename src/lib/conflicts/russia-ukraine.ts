@@ -353,7 +353,10 @@ export const russiaUkraine: ConflictConfig = {
     ],
     shipRegions: ['Black Sea', 'Sea of Azov', 'Eastern Med', 'Kerch Strait'],
 
-    alertProvider: 'alertsua',
-    droneProvider: 'neptun',
+  alertProvider: 'alertsua',
+  droneProvider: 'neptun',
+
+  notamLocations: ['UKBB', 'UKLL', 'UUEE', 'URSS', 'EPWA'],
+  acledCountries: ['Ukraine', 'Russia'],
   },
 };

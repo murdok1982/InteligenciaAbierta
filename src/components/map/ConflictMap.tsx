@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { useConflictFeed } from '@/lib/hooks';
+import { useConflictFeed, useDataFeed } from '@/lib/hooks';
 import { useConflict } from '@/lib/conflicts/context';
 import type { ColorMatchRule } from '@/lib/conflicts';
 
@@ -108,6 +108,23 @@ interface DroneData {
   count: number;
   ballisticThreat: boolean;
   source: string | null;
+}
+
+interface GdeltData {
+  events: { id: string; lat: number; lon: number; name: string; country: string; count: number; url: string }[];
+  count: number;
+}
+
+interface QuakeData {
+  events: { id: string; mag: number; place: string; lat: number; lon: number; depth: number; time: string; url: string; inTheater: boolean }[];
+  count: number;
+  inTheaterCount: number;
+}
+
+interface AcledData {
+  enabled: boolean;
+  events: { id: string; date: string; type: string; subType: string; actor: string; country: string; location: string; lat: number; lon: number; fatalities: number; notes: string }[];
+  count: number;
 }
 
 interface MapProps {
@@ -249,6 +266,9 @@ export default function ConflictMap({ className }: MapProps) {
   const rangeLayerRef = useRef<L.LayerGroup | null>(null);
   const toolLayerRef = useRef<L.LayerGroup | null>(null);
   const droneLayerRef = useRef<L.LayerGroup | null>(null);
+  const gdeltLayerRef = useRef<L.LayerGroup | null>(null);
+  const quakeLayerRef = useRef<L.LayerGroup | null>(null);
+  const acledLayerRef = useRef<L.LayerGroup | null>(null);
 
   // Marker tracking
   const airMarkersRef = useRef<Map<string, L.Marker>>(new Map());
@@ -282,11 +302,17 @@ export default function ConflictMap({ className }: MapProps) {
   const { data: strikes } = useConflictFeed<StrikeData[]>('/api/strikes', 120000);
   const { data: telegram } = useConflictFeed<TelegramData>('/api/telegram', 60000);
   const { data: droneData } = useConflictFeed<DroneData>('/api/drones', 20000);
+  const { data: gdeltData } = useDataFeed<GdeltData>('/api/gdelt', 900000);
+  const { data: quakeData } = useConflictFeed<QuakeData>('/api/earthquakes', 600000);
+  const { data: acledData } = useConflictFeed<AcledData>('/api/acled', 1800000);
 
   const [showMilAir, setShowMilAir] = useState(true);
   const [showNaval, setShowNaval] = useState(true);
   const [showCities, setShowCities] = useState(true);
   const [showStrikes, setShowStrikes] = useState(true);
+  const [showGdelt, setShowGdelt] = useState(false);
+  const [showQuakes, setShowQuakes] = useState(false);
+  const [showAcled, setShowAcled] = useState(false);
 
   useEffect(() => {
     import('leaflet').then(leaflet => { L = leaflet; setMounted(true); });
@@ -314,6 +340,9 @@ export default function ConflictMap({ className }: MapProps) {
     toolLayerRef.current = L.layerGroup().addTo(map);
     droneLayerRef.current = L.layerGroup().addTo(map);
     measureLayerRef.current = L.layerGroup().addTo(map);
+    gdeltLayerRef.current = L.layerGroup().addTo(map);
+    quakeLayerRef.current = L.layerGroup().addTo(map);
+    acledLayerRef.current = L.layerGroup().addTo(map);
 
     mapRef.current = map;
 
@@ -329,6 +358,9 @@ export default function ConflictMap({ className }: MapProps) {
       toolLayerRef.current = null;
       droneLayerRef.current = null;
       measureLayerRef.current = null;
+      gdeltLayerRef.current = null;
+      quakeLayerRef.current = null;
+      acledLayerRef.current = null;
       airMarkersRef.current.clear();
       navalMarkersRef.current.clear();
       droneMarkersRef.current.clear();
@@ -746,6 +778,58 @@ export default function ConflictMap({ className }: MapProps) {
     });
   }, [droneData]);
 
+  // === GDELT global unrest layer ===
+  useEffect(() => {
+    if (!L || !gdeltLayerRef.current) return;
+    gdeltLayerRef.current.clearLayers();
+    if (!showGdelt || !gdeltData) return;
+
+    gdeltData.events.forEach(e => {
+      const radius = Math.min(4 + Math.sqrt(e.count), 14);
+      const m = L!.circleMarker([e.lat, e.lon], {
+        radius, color: '#ffcc00', fillColor: '#ffcc00', fillOpacity: 0.35, weight: 1,
+      });
+      m.bindPopup(`<div style="font-family:monospace;font-size:11px;color:#000;"><strong>UNREST</strong><br/>${e.name}${e.country ? `, ${e.country}` : ''}<br/>${e.count} mention(s) / 24h</div>`);
+      m.addTo(gdeltLayerRef.current!);
+    });
+  }, [showGdelt, gdeltData]);
+
+  // === USGS earthquakes layer ===
+  useEffect(() => {
+    if (!L || !quakeLayerRef.current) return;
+    quakeLayerRef.current.clearLayers();
+    if (!showQuakes || !quakeData) return;
+
+    quakeData.events.forEach(e => {
+      const color = e.inTheater ? '#ff6600' : '#888888';
+      const m = L!.circleMarker([e.lat, e.lon], {
+        radius: Math.min(3 + e.mag, 12), color, fillColor: color, fillOpacity: e.inTheater ? 0.45 : 0.2, weight: 1,
+      });
+      m.bindPopup(`<div style="font-family:monospace;font-size:11px;color:#000;"><strong>M${e.mag.toFixed(1)} EARTHQUAKE</strong><br/>${e.place}<br/>depth ${e.depth}km · ${new Date(e.time).toLocaleString()}</div>`);
+      m.addTo(quakeLayerRef.current!);
+    });
+  }, [showQuakes, quakeData]);
+
+  // === ACLED curated conflict events layer ===
+  useEffect(() => {
+    if (!L || !acledLayerRef.current) return;
+    acledLayerRef.current.clearLayers();
+    if (!showAcled || !acledData?.enabled) return;
+
+    const typeColor = (t: string) =>
+      /battle/i.test(t) ? '#ff3366' : /explosion|remote/i.test(t) ? '#ff6600' :
+      /violence/i.test(t) ? '#cc33cc' : /protest/i.test(t) ? '#ffcc00' : '#aaaaaa';
+
+    acledData.events.forEach(e => {
+      const color = typeColor(e.type);
+      const m = L!.circleMarker([e.lat, e.lon], {
+        radius: Math.min(3 + e.fatalities, 12), color, fillColor: color, fillOpacity: 0.4, weight: 1,
+      });
+      m.bindPopup(`<div style="font-family:monospace;font-size:11px;color:#000;"><strong>${e.type}</strong> — ${e.subType}<br/>${e.location}, ${e.country} · ${e.date}<br/>${e.actor}${e.fatalities > 0 ? `<br/><strong style="color:red">${e.fatalities} fatalities</strong>` : ''}${e.notes ? `<br/><em style="color:#666">${e.notes}</em>` : ''}</div>`);
+      m.addTo(acledLayerRef.current!);
+    });
+  }, [showAcled, acledData]);
+
   // === ALERTS with missile arcs ===
   useEffect(() => {
     if (!L || !alertLayerRef.current || !mapRef.current) return;
@@ -1002,6 +1086,23 @@ export default function ConflictMap({ className }: MapProps) {
             style={{ color: measureMode ? '#ffaa00' : 'var(--text-secondary)', borderColor: measureMode ? '#ffaa00' : 'var(--border-color)', background: measureMode ? 'rgba(255,170,0,0.15)' : 'transparent' }}>
             📏 DIST
           </button>
+          <button onClick={() => setShowGdelt(!showGdelt)} className="text-[8px] px-1.5 py-0.5 rounded border transition-colors"
+            style={{ color: showGdelt ? '#ffcc00' : 'var(--text-secondary)', borderColor: showGdelt ? '#ffcc00' : 'var(--border-color)', background: showGdelt ? 'rgba(255,204,0,0.1)' : 'transparent' }}
+            title="GDELT global unrest events (24h)">
+            ◉ UNREST {showGdelt ? gdeltData?.count || 0 : ''}
+          </button>
+          <button onClick={() => setShowQuakes(!showQuakes)} className="text-[8px] px-1.5 py-0.5 rounded border transition-colors"
+            style={{ color: showQuakes ? '#ff6600' : 'var(--text-secondary)', borderColor: showQuakes ? '#ff6600' : 'var(--border-color)', background: showQuakes ? 'rgba(255,102,0,0.1)' : 'transparent' }}
+            title="USGS M4.5+ earthquakes (24h); orange = inside theater">
+            ⌇ QUAKES {showQuakes && quakeData?.inTheaterCount ? `(${quakeData.inTheaterCount})` : ''}
+          </button>
+          {acledData?.enabled && (
+            <button onClick={() => setShowAcled(!showAcled)} className="text-[8px] px-1.5 py-0.5 rounded border transition-colors"
+              style={{ color: showAcled ? '#cc33cc' : 'var(--text-secondary)', borderColor: showAcled ? '#cc33cc' : 'var(--border-color)', background: showAcled ? 'rgba(204,51,204,0.1)' : 'transparent' }}
+              title="ACLED curated conflict events (7d)">
+              ✚ ACLED {showAcled ? acledData?.count || 0 : ''}
+            </button>
+          )}
         </div>
       </div>
       <div className="relative flex-1 min-h-0">

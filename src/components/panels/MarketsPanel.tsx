@@ -1,6 +1,6 @@
 'use client';
 
-import { useConflictFeed, formatPrice, formatChange } from '@/lib/hooks';
+import { useConflictFeed, formatPrice } from '@/lib/hooks';
 
 interface MarketItem {
   symbol: string;

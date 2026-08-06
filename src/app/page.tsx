@@ -17,8 +17,13 @@ import RegionalAlertsPanel from '@/components/panels/RegionalAlertsPanel';
 import CryptoPanel from '@/components/panels/CryptoPanel';
 import PolymarketPanel from '@/components/panels/PolymarketPanel';
 import ConflictToggle from '@/components/ConflictToggle';
+import HealthIndicator from '@/components/panels/HealthIndicator';
 import { useConflict } from '@/lib/conflicts/context';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useSyncExternalStore } from 'react';
+
+const noopSubscribe = () => () => {};
+const getKioskSnapshot = () => new URLSearchParams(window.location.search).has('kiosk');
+const getKioskServerSnapshot = () => false;
 
 const ConflictMap = dynamic(() => import('@/components/map/ConflictMap'), {
   ssr: false,
@@ -28,6 +33,7 @@ const ConflictMap = dynamic(() => import('@/components/map/ConflictMap'), {
 export default function Dashboard() {
   const { key: conflictKey, config } = useConflict();
   const [uptime, setUptime] = useState(0);
+  const kiosk = useSyncExternalStore(noopSubscribe, getKioskSnapshot, getKioskServerSnapshot);
 
   useEffect(() => {
     const start = Date.now();
@@ -43,6 +49,36 @@ export default function Dashboard() {
     const sec = s % 60;
     return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
   };
+
+  // Modo kiosco (?kiosk=1): mapa a pantalla completa con alertas flotantes,
+  // pensado para monitores de pared / salas de crisis
+  if (kiosk) {
+    return (
+      <div className="h-screen flex flex-col overflow-hidden bg-[var(--bg-primary)]">
+        <header className="border-b border-[var(--border-color)] bg-[var(--bg-secondary)] shrink-0">
+          <div className="flex items-center justify-between px-4 py-1.5">
+            <h1 className="text-sm font-bold tracking-[3px] text-[var(--cyan)]">IRONSIGHT</h1>
+            <div className="flex items-center gap-4 text-[9px] text-[var(--text-secondary)]">
+              <ConflictToggle />
+              <span className="flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)] animate-pulse" />
+                LIVE
+              </span>
+            </div>
+          </div>
+          <div className="border-t border-[var(--border-color)]">
+            <ThreatClock />
+          </div>
+        </header>
+        <main className="flex-1 relative min-h-0">
+          <ConflictMap key={conflictKey} className="h-full" />
+          <div className="absolute top-2 right-2 bottom-2 w-80 z-[1000]">
+            <AlertsPanel />
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="h-screen flex flex-col overflow-hidden">
@@ -138,9 +174,13 @@ export default function Dashboard() {
 
       {/* Bottom status bar */}
       <footer className="border-t border-[var(--border-color)] bg-[var(--bg-secondary)] px-4 py-1 flex items-center justify-between text-[9px] text-[var(--text-secondary)] shrink-0">
-        <span>FEEDS: NEWS | GDELT | TELEGRAM | OPENSKY | OCHA | YAHOO FIN | {config.client.alertSystemName.toUpperCase()} | NASA FIRMS | ADSB.LOL</span>
+        <span>FEEDS: NEWS | GDELT | TELEGRAM | USGS | YAHOO FIN | {config.client.alertSystemName.toUpperCase()} | NASA FIRMS | ADSB.LOL</span>
         <div className="flex items-center gap-4">
-          <span>ALERTS: 5s | NEWS: 2m | MARKETS: 5m</span>
+          <HealthIndicator />
+          <a href="/replay" className="hover:text-[var(--cyan)]">REPLAY</a>
+          <a href={`/api/export?conflict=${conflictKey}&format=geojson`} download className="hover:text-[var(--cyan)]" title="Descargar estado actual en GeoJSON">
+            ⬇ EXPORT
+          </a>
           <span>ALL DATA: PUBLIC / OSINT</span>
           <span>CLASSIFICATION: UNCLASSIFIED // FOUO</span>
         </div>

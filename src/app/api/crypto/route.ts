@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
-import { fetchWithTimeout } from '@/lib/fetcher';
+import { fetchUpstream } from '@/lib/upstream';
+import { coinGeckoSchema } from '@/lib/schemas';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,18 +20,21 @@ export async function GET() {
     const ids = COINS.join(',');
     const url = `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`;
 
-    const res = await fetchWithTimeout(url, {
+    const res = await fetchUpstream(url, {
       timeout: 8000,
       headers: { 'User-Agent': 'IronSight/1.0', Accept: 'application/json' },
     });
 
     if (!res.ok) throw new Error('CoinGecko API failed');
-    const data = await res.json();
+    const raw: unknown = await res.json();
+    const parsed = coinGeckoSchema.safeParse(raw);
+    if (!parsed.success) throw new Error('Invalid CoinGecko payload');
+    const data = parsed.data;
 
     const prices = COINS.map(id => {
       const coin = data[id];
       const meta = COIN_META[id];
-      if (!coin) return { name: meta.name, symbol: meta.symbol, price: 0, changePercent: 0, error: true };
+      if (!coin || coin.usd === undefined) return { name: meta.name, symbol: meta.symbol, price: 0, changePercent: 0, error: true };
 
       return {
         name: meta.name,

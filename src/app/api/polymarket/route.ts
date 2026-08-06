@@ -1,33 +1,19 @@
 import { NextResponse } from 'next/server';
+import { fetchUpstream } from '@/lib/upstream';
 import { getConflictFromRequest } from '@/lib/conflicts';
+import { polymarketMarketSchema } from '@/lib/schemas';
 
 export const dynamic = 'force-dynamic';
-
-interface PolymarketMarket {
-  id: string;
-  question: string;
-  slug: string;
-  outcomes: string;
-  outcomePrices: string;
-  volume: string;
-  volume24hr: number;
-  liquidity: string;
-  active: boolean;
-  closed: boolean;
-  endDate: string;
-  oneDayPriceChange: number;
-  image: string;
-}
 
 export async function GET(req: Request) {
   const { server } = getConflictFromRequest(req);
   const KEYWORDS = server.polymarketKeywords;
   const EXCLUDE = server.polymarketExclude;
   try {
-    const res = await fetch(
+    const res = await fetchUpstream(
       'https://gamma-api.polymarket.com/markets?limit=500&closed=false&active=true&order=volume24hr&ascending=false',
       {
-        signal: AbortSignal.timeout(10000),
+        timeout: 10000,
         headers: { 'User-Agent': 'IronSight/1.0' },
       }
     );
@@ -36,13 +22,24 @@ export async function GET(req: Request) {
       return NextResponse.json({ markets: [], error: 'API error' }, { status: 200 });
     }
 
-    const data: PolymarketMarket[] = await res.json();
+    const raw: unknown = await res.json();
+    if (!Array.isArray(raw)) {
+      return NextResponse.json({ markets: [], error: 'Invalid payload' }, { status: 200 });
+    }
+    const data = raw
+      .map(m => polymarketMarketSchema.safeParse(m))
+      .filter(r => r.success)
+      .map(r => r.data);
 
     const filtered = data
       .filter(m => KEYWORDS.test(m.question) && !EXCLUDE.test(m.question))
       .map(m => {
-        const outcomes = JSON.parse(m.outcomes) as string[];
-        const prices = JSON.parse(m.outcomePrices) as string[];
+        let outcomes: string[] = [];
+        let prices: string[] = [];
+        try {
+          outcomes = JSON.parse(m.outcomes) as string[];
+          prices = JSON.parse(m.outcomePrices) as string[];
+        } catch { /* malformed JSON fields — leave empty */ }
 
         return {
           id: m.id,
@@ -50,11 +47,11 @@ export async function GET(req: Request) {
           slug: m.slug,
           outcomes: outcomes.map((o, i) => ({
             label: o,
-            price: Math.round(parseFloat(prices[i]) * 100),
+            price: Math.round(parseFloat(prices[i] ?? '0') * 100),
           })),
           volume24hr: m.volume24hr,
-          volumeTotal: parseFloat(m.volume),
-          liquidity: parseFloat(m.liquidity),
+          volumeTotal: parseFloat(m.volume) || 0,
+          liquidity: parseFloat(m.liquidity) || 0,
           endDate: m.endDate,
           oneDayPriceChange: m.oneDayPriceChange,
           image: m.image,

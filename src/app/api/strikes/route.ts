@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server';
-import { fetchWithTimeout, parseXML, getTextContent } from '@/lib/fetcher';
+import { parseXML, getTextContent } from '@/lib/fetcher';
+import { fetchUpstream } from '@/lib/upstream';
 import { getConflictFromRequest } from '@/lib/conflicts';
+import { recordHistory } from '@/lib/history';
 
 export const dynamic = 'force-dynamic';
 
 // Strike tracker using Google News RSS
 export async function GET(req: Request) {
-  const { server } = getConflictFromRequest(req);
+  const { key, server } = getConflictFromRequest(req);
   const strikes: StrikeEvent[] = [];
 
   const queries = server.strikeQueries;
@@ -14,7 +16,7 @@ export async function GET(req: Request) {
   for (const q of queries) {
     try {
       const url = `https://news.google.com/rss/search?q=${q}&hl=en-US&gl=US&ceid=US:en`;
-      const res = await fetchWithTimeout(url, { timeout: 8000 });
+      const res = await fetchUpstream(url, { timeout: 8000 });
       if (!res.ok) continue;
 
       const text = await res.text();
@@ -74,7 +76,10 @@ export async function GET(req: Request) {
 
   deduped.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-  return NextResponse.json(deduped.slice(0, 25), {
+  const top = deduped.slice(0, 25);
+  recordHistory('strikes', key, top);
+
+  return NextResponse.json(top, {
     headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate' },
   });
 }
