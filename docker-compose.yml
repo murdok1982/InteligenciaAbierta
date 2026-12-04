@@ -1,10 +1,24 @@
 services:
-  ironsight:
+  inteligencia-abierta:
     build: .
-    image: ironsight:latest
-    container_name: ironsight
+    image: inteligencia-abierta:latest
+    container_name: inteligencia-abierta
     ports:
-      - "3000:3000"
+      # Local-only by default. Do NOT change to 0.0.0.0 without a TLS +
+      # authentication reverse proxy: the app has no multi-user auth.
+      - "127.0.0.1:3000:3000"
     environment:
       - NODE_ENV=production
+      # Persistencia local (historial, evidencia, casos). Sin esto, memoria.
+      - DATA_DIR=/data
+    volumes:
+      - ./data:/data
+    # Para claves opcionales, añade un bloque `environment:` o usa
+    # `docker compose --env-file .env.local up`. No se versionan secretos.
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/intel/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
