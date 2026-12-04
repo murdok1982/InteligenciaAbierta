@@ -32,6 +32,11 @@ export async function GET(req: Request) {
       }).then(r => r.ok ? r.json() : { ac: [] }),
     ]);
 
+    // Both upstreams failing is NOT "zero aircraft": report a degraded source.
+    if (milResult.status === 'rejected' && regionResult.status === 'rejected') {
+      throw new Error('adsb.lol unavailable on both feeds');
+    }
+
     const milData = milResult.status === 'fulfilled' ? milResult.value : { ac: [] };
     const regionData = regionResult.status === 'fulfilled' ? regionResult.value : { ac: [] };
 
@@ -129,8 +134,9 @@ export async function GET(req: Request) {
   } catch (err) {
     console.error('Flights fetch error:', err);
     return NextResponse.json({
+      status: 'degraded', error: 'flights_unavailable',
       total: 0, military: 0, flights: [],
       source: 'adsb.lol', updated: new Date().toISOString(),
-    }, { status: 200 });
+    }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
 }
