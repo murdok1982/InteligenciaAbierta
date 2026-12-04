@@ -1,5 +1,13 @@
 export interface NewsItem {
   title: string;
+  /** Original headline before any machine translation. Never overwritten. */
+  titleOriginal?: string;
+  titleIsTranslated?: boolean;
+  translation?: {
+    provider: string;
+    at: string;
+    quality: 'unverified';
+  };
   link: string;
   source: string;
   pubDate: string;
