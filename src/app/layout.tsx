@@ -3,23 +3,33 @@ import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { ConflictProvider } from "@/lib/conflicts/context";
 
+// Render pages per request so Next injects the per-request CSP nonce into its
+// scripts. With a nonce + strict-dynamic, a statically prerendered page would
+// ship scripts without the nonce and the browser would block them.
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
-  title: "IRONSIGHT // OSINT Command Center",
+  title: "INTELIGENCIA ABIERTA // IAO-X",
   description:
-    "Real-time OSINT dashboard aggregating free, public open-source intelligence across three conflict theaters (Iran/Israel, Russia/Ukraine and Taiwan/China): news, Telegram, air-raid alerts, live drone/missile tracking, military aircraft, naval, markets, and satellite thermal detection. All data belongs to its respective providers. Maintained and extended by Gustavo Lobato.",
-  applicationName: "IRONSIGHT",
+    "Plataforma OSINT de inteligencia: recopilación multidominio, procedencia trazable, modelo canónico, fusión de evidencias, grafo de conocimiento e IA local con abstención. Tres teatros (Irán/Israel, Rusia/Ucrania, Taiwán/China). Basada en IRONSIGHT (MIT) de Nobler Works; mantenida y ampliada por Gustavo Lobato. Los datos pertenecen a sus proveedores.",
+  applicationName: "INTELIGENCIA ABIERTA",
   keywords: [
     "OSINT",
-    "dashboard",
+    "inteligencia",
+    "procedencia",
+    "grafo de conocimiento",
+    "IA local",
     "Iran",
     "Israel",
     "Russia",
     "Ukraine",
-    "conflict monitor",
-    "air raid alerts",
-    "drone tracker",
+    "Taiwan",
+    "China",
   ],
-  authors: [{ name: "Nobler Works", url: "https://noblerworks.com/" }],
+  authors: [
+    { name: "Gustavo Lobato", url: "https://github.com/murdok1982" },
+    { name: "Nobler Works", url: "https://noblerworks.com/" },
+  ],
   icons: [{ rel: "icon", url: "/favicon.svg", type: "image/svg+xml" }],
 };
 
@@ -30,12 +40,6 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <head>
-        <link
-          href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
-      </head>
       <body className="scanlines antialiased">
         <ConflictProvider>
           {children}
