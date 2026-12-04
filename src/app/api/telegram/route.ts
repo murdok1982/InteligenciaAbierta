@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { translateFreeText } from '@/lib/hebrew';
 import { getConflictFromRequest } from '@/lib/conflicts';
 import { TtlCache } from '@/lib/cache';
+import { extractTelegramText } from '@/lib/telegramText';
+import { fetchWithTimeout, readTextWithLimit } from '@/lib/fetcher';
+import { checkUpstreamUrl } from '@/lib/security/upstream-policy';
 
 // Detect non-Latin scripts (Hebrew, Arabic, Farsi, Cyrillic, etc.)
 function hasNonLatinText(text: string): boolean {
@@ -10,9 +13,11 @@ function hasNonLatinText(text: string): boolean {
 
 export const dynamic = 'force-dynamic';
 
-// Scrape public Telegram channels via embed endpoint
-// Completely free, no API key, no bot needed
+// Read public Telegram channels through their embed pages. No API key.
 // Channel list is per-conflict (see src/lib/conflicts/*).
+//
+// Hardening: 3 s timeout, 2 MiB body cap, max 4 concurrent embed fetches and
+// a single in-flight discovery per channel (avoids request stampedes).
 
 interface TelegramPost {
   channel: string;
@@ -20,55 +25,96 @@ interface TelegramPost {
   color: string;
   postId: number;
   text: string;
+  /** Original channel text before machine translation. */
+  textOriginal: string;
+  textIsTranslated: boolean;
+  translation: { provider: string; at: string; quality: 'unverified' } | null;
   date: string;
   url: string;
 }
 
-// Persist latest known post IDs across requests (caché en proceso, acotada)
-const latestKnownIds = new TtlCache<number>(500, 24 * 60 * 60_000);
-// Cache of fetched posts so we don't re-fetch (los posts son inmutables)
-const postCache = new TtlCache<{ text: string; date: string }>(10_000, 7 * 24 * 60 * 60_000);
+interface CachedPost {
+  text: string;
+  textOriginal: string;
+  textIsTranslated: boolean;
+  translation: { provider: string; at: string; quality: 'unverified' } | null;
+  date: string;
+}
 
-async function fetchPost(channel: string, postId: number): Promise<{ text: string; date: string } | null> {
+const EMBED_TIMEOUT_MS = 3_000;
+const EMBED_MAX_BYTES = 2 * 1024 * 1024;
+const MAX_TEXT_CHARS = 2_000;
+const MAX_CONCURRENCY = 4;
+
+// Latest known post ID per channel (bounded).
+const latestKnownIds = new TtlCache<number>(500, 24 * 60 * 60_000);
+// Posts are immutable, so cache them (bounded).
+const postCache = new TtlCache<CachedPost>(5_000, 7 * 24 * 60 * 60_000);
+// One discovery per channel at a time.
+const inFlight = new Map<string, Promise<number>>();
+
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    for (;;) {
+      const index = next++;
+      if (index >= items.length) return;
+      results[index] = await fn(items[index]);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+async function fetchPost(channel: string, postId: number): Promise<CachedPost | null> {
   const cacheKey = `${channel}/${postId}`;
   const hit = postCache.get(cacheKey);
   if (hit !== undefined) return hit;
 
   try {
-    const res = await fetch(`https://t.me/${channel}/${postId}?embed=1&mode=tme`, {
-      signal: AbortSignal.timeout(3000),
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
-    });
+    const res = await fetchWithTimeout(
+      `https://t.me/${encodeURIComponent(channel)}/${postId}?embed=1&mode=tme`,
+      {
+        timeout: EMBED_TIMEOUT_MS,
+        maxBytes: EMBED_MAX_BYTES,
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; IronSight/1.0; +https://github.com/murdok1982/InteligenciaAbierta)' },
+      }
+    );
 
-    if (!res.ok) return null;
-    const html = await res.text();
+    // A redirect must stay on the allowlisted Telegram host.
+    if (!res.ok || (res.url && !checkUpstreamUrl(res.url).ok)) return null;
+    const html = await readTextWithLimit(res, EMBED_MAX_BYTES);
 
-    const textMatch = html.match(/<div class="tgme_widget_message_text js-message_text"[^>]*>(.*?)<\/div>/s);
-    if (!textMatch) return null;
-
-    let text = textMatch[1]
-      .replace(/<br\s*\/?>/gi, ' ')
-      .replace(/<[^>]+>/g, '')
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/&#036;/g, '$')
-      .replace(/\s+/g, ' ')
-      .trim();
+    let text = extractTelegramText(html);
+    if (!text) return null;
+    text = text.slice(0, MAX_TEXT_CHARS);
 
     const dateMatch = html.match(/<time[^>]*datetime="([^"]+)"/);
-    const date = dateMatch ? dateMatch[1] : new Date().toISOString();
+    const parsed = dateMatch ? new Date(dateMatch[1]) : new Date();
+    const date = Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
 
-    if (!text) return null;
-
-    // Auto-translate non-Latin text (Hebrew, Farsi, Arabic, etc.)
+    // Auto-translate non-Latin text (Hebrew, Farsi, Arabic, etc.).
+    // The original text is preserved alongside the translation.
+    const textOriginal = text;
+    let textIsTranslated = false;
     if (hasNonLatinText(text)) {
-      text = await translateFreeText(text);
+      const translated = (await translateFreeText(text)).slice(0, MAX_TEXT_CHARS);
+      if (translated !== text) {
+        text = translated;
+        textIsTranslated = true;
+      }
     }
 
-    const result = { text, date };
+    const result = {
+      text,
+      textOriginal,
+      textIsTranslated,
+      translation: textIsTranslated
+        ? { provider: 'google-translate-unofficial', at: new Date().toISOString(), quality: 'unverified' as const }
+        : null,
+      date,
+    };
     postCache.set(cacheKey, result);
     return result;
   } catch {
@@ -76,33 +122,40 @@ async function fetchPost(channel: string, postId: number): Promise<{ text: strin
   }
 }
 
-// On first call, find latest post via binary search. After that, just check ahead.
+// On first call, find the latest post via binary search. After that, only
+// probe a small window ahead of the known ID.
 async function findLatestPostId(channel: string): Promise<number> {
+  const existing = inFlight.get(channel);
+  if (existing) return existing;
+
+  const task = discoverLatestPostId(channel).finally(() => inFlight.delete(channel));
+  inFlight.set(channel, task);
+  return task;
+}
+
+async function discoverLatestPostId(channel: string): Promise<number> {
   const known = latestKnownIds.get(channel);
 
   if (known) {
-    // Check up to 20 ahead in parallel for new posts
-    const checks = Array.from({ length: 20 }, (_, i) => known + 20 - i);
+    // Probe 8 ids ahead; cached posts make repeated polls cheap.
+    const checks = Array.from({ length: 8 }, (_, i) => known + 8 - i);
     const results = await Promise.allSettled(
-      checks.map(id => fetchPost(channel, id).then(r => r ? id : null))
+      checks.map(id => fetchPost(channel, id).then(r => (r ? id : null)))
     );
 
     let highest = known;
     for (const r of results) {
-      if (r.status === 'fulfilled' && r.value && r.value > highest) {
-        highest = r.value;
-      }
+      if (r.status === 'fulfilled' && r.value && r.value > highest) highest = r.value;
     }
     latestKnownIds.set(channel, highest);
     return highest;
   }
 
-  // First time: binary search (sequential but fast with big jumps)
+  // First time: bounded binary search (sequential, few probes).
   let low = 1;
-  let high = 200000;
+  let high = 200_000;
 
-  // Quick probe to find rough range
-  for (const probe of [500, 5000, 15000, 30000, 50000, 80000, 120000, 180000]) {
+  for (const probe of [500, 5_000, 15_000, 30_000, 50_000, 80_000, 120_000, 180_000]) {
     if (probe >= high) break;
     const result = await fetchPost(channel, probe);
     if (result) {
@@ -113,18 +166,13 @@ async function findLatestPostId(channel: string): Promise<number> {
     }
   }
 
-  // Binary search
   while (high - low > 10) {
     const mid = Math.floor((low + high) / 2);
     const result = await fetchPost(channel, mid);
-    if (result) {
-      low = mid;
-    } else {
-      high = mid;
-    }
+    if (result) low = mid;
+    else high = mid;
   }
 
-  // Fine scan the last few
   for (let i = high; i >= low; i--) {
     const result = await fetchPost(channel, i);
     if (result) {
@@ -141,44 +189,33 @@ export async function GET(req: Request) {
   const { server } = getConflictFromRequest(req);
   const channels = server.telegramChannels;
 
-  // Process ALL channels in parallel — each finds latest + fetches 3 posts
-  const channelResults = await Promise.allSettled(
-    channels.map(async (channel) => {
-      const latestId = await findLatestPostId(channel.name);
-      const posts: TelegramPost[] = [];
+  const channelResults = await mapLimit(channels, MAX_CONCURRENCY, async (channel) => {
+    const latestId = await findLatestPostId(channel.name);
+    const posts: TelegramPost[] = [];
+    const ids = [latestId, latestId - 1, latestId - 2].filter(id => id > 0);
+    const results = await Promise.allSettled(ids.map(id => fetchPost(channel.name, id)));
 
-      // Fetch only latest 3 posts in parallel
-      const ids = [latestId, latestId - 1, latestId - 2].filter(id => id > 0);
-      const results = await Promise.allSettled(
-        ids.map(id => fetchPost(channel.name, id))
-      );
+    results.forEach((r, i) => {
+      if (r.status === 'fulfilled' && r.value) {
+        posts.push({
+          channel: channel.name,
+          channelLabel: channel.label,
+          color: channel.color,
+          postId: ids[i],
+          text: r.value.text,
+          textOriginal: r.value.textOriginal,
+          textIsTranslated: r.value.textIsTranslated,
+          translation: r.value.translation,
+          date: r.value.date,
+          url: `https://t.me/${channel.name}/${ids[i]}`,
+        });
+      }
+    });
 
-      results.forEach((r, i) => {
-        if (r.status === 'fulfilled' && r.value) {
-          posts.push({
-            channel: channel.name,
-            channelLabel: channel.label,
-            color: channel.color,
-            postId: ids[i],
-            text: r.value.text,
-            date: r.value.date,
-            url: `https://t.me/${channel.name}/${ids[i]}`,
-          });
-        }
-      });
+    return posts;
+  });
 
-      return posts;
-    })
-  );
-
-  const allPosts: TelegramPost[] = [];
-  for (const result of channelResults) {
-    if (result.status === 'fulfilled') {
-      allPosts.push(...result.value);
-    }
-  }
-
-  // Sort newest first
+  const allPosts = channelResults.flat();
   allPosts.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   return NextResponse.json({
