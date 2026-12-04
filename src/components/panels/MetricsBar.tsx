@@ -10,12 +10,32 @@ interface OilData {
   changePercent: number;
 }
 
+interface AlertStatus {
+  status: 'ACTIVE' | 'CLEAR';
+  activeCount: number;
+  lastChecked: string;
+}
+
 export default function MetricsBar() {
-  const { data: oilData } = useConflictFeed<OilData[]>('/api/oil', 600000);
+  const { data: oilData } = useConflictFeed<OilData[]>('/api/oil', 600000, null);
+  const { data: alertData, error: alertError } = useConflictFeed<AlertStatus>('/api/alerts', 15000, null);
 
   const wti = oilData?.find(o => o.type === 'crude_wti');
   const brent = oilData?.find(o => o.type === 'crude_brent');
   const natGas = oilData?.find(o => o.type === 'natural_gas');
+
+  // Real alert state only. If the feed is unavailable we say UNKNOWN instead
+  // of inventing a threat level.
+  const alertValue = alertError || !alertData
+    ? 'UNKNOWN'
+    : alertData.status === 'ACTIVE'
+      ? `ACTIVE ${alertData.activeCount}`
+      : 'CLEAR';
+  const alertClass = alertError || !alertData
+    ? 'threat-guarded'
+    : alertData.status === 'ACTIVE'
+      ? 'threat-critical'
+      : 'threat-low';
 
   const metrics = [
     {
@@ -34,11 +54,11 @@ export default function MetricsBar() {
       change: natGas?.changePercent || 0,
     },
     {
-      label: 'THREAT LEVEL',
-      value: 'ELEVATED',
+      label: 'ALERT STATUS',
+      value: alertValue,
       change: 0,
       isThreat: true,
-      threatClass: 'threat-elevated',
+      threatClass: alertClass,
     },
   ];
 
@@ -62,6 +82,7 @@ export default function MetricsBar() {
                 ? 'value-down'
                 : 'text-[var(--text-primary)]'
             }`}
+            title={m.isThreat ? 'Estado real del feed de alertas; UNKNOWN si no está disponible' : undefined}
           >
             {m.value}
           </span>
