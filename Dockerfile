@@ -24,9 +24,18 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
+ENV DATA_DIR=/data
 
-# Run as a non-root user
-RUN addgroup -g 1001 -S nodejs && adduser -S nextjs -u 1001
+LABEL org.opencontainers.image.title="Inteligencia Abierta (IAO-X)" \
+      org.opencontainers.image.description="OSINT intelligence platform with provenance, fusion, knowledge graph and local-first AI" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.source="https://github.com/murdok1982/InteligenciaAbierta"
+
+# Run as a non-root user; /data is the optional persistent volume.
+RUN addgroup -g 1001 -S nodejs \
+    && adduser -S nextjs -u 1001 \
+    && mkdir -p /data \
+    && chown nextjs:nodejs /data
 
 # The standalone output includes a minimal server.js + only the node_modules it needs
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
@@ -35,5 +44,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 
 USER nextjs
 EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3000/api/intel/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 CMD ["node", "server.js"]
