@@ -27,9 +27,13 @@ export interface AlertEvent {
 export interface AlertsResponse {
   status: 'ACTIVE' | 'CLEAR';
   activeCount: number;
+  /** Alerts kept visible by the 90 s sticky window. */
+  stickyCount?: number;
   alerts: AlertEvent[];
   lastChecked: string;
   source: string;
+  /** OK only when the provider answered; DEGRADED means the state is unknown. */
+  dataStatus: 'OK' | 'DEGRADED' | 'NOT_APPLICABLE';
 }
 
 export async function buildAlertsResponse(key: string | null | undefined): Promise<AlertsResponse> {
@@ -38,12 +42,13 @@ export async function buildAlertsResponse(key: string | null | undefined): Promi
   const sourceLabel = client.alertSystemName;
   let stickyAlerts = stickyByConflict[conflictKey] || [];
 
-  const alerts: AlertEvent[] =
+  const providerResult =
     server.alertProvider === 'alertsua'
       ? await fetchUkraineAlerts(sourceLabel)
       : server.alertProvider === 'tzevaadom'
         ? await fetchTzevaAdomAlerts(sourceLabel)
-        : []; // teatro sin proveedor gratuito
+        : { alerts: [] as AlertEvent[], ok: false, applicable: false };
+  const alerts = providerResult.alerts;
 
   // Añadir nuevas alertas a la caché sticky
   const now = Date.now();
@@ -71,17 +76,24 @@ export async function buildAlertsResponse(key: string | null | undefined): Promi
   }
 
   return {
-    status: allAlerts.length > 0 ? 'ACTIVE' : 'CLEAR',
-    activeCount: allAlerts.length,
+    // Sticky alerts remain visible for 90 s after clearing, but they are not
+    // counted as active. This prevents a cleared theater from looking active.
+    status: activeNow.length > 0 ? 'ACTIVE' : 'CLEAR',
+    activeCount: activeNow.length,
+    stickyCount: allAlerts.length,
     alerts: allAlerts,
     lastChecked: new Date().toISOString(),
     source: sourceLabel,
+    dataStatus: providerResult.applicable === false
+      ? 'NOT_APPLICABLE'
+      : providerResult.ok ? 'OK' : 'DEGRADED',
   };
 }
 
 // --- Proveedor: Pikud HaOref vía Tzeva Adom (hebreo) ---
-async function fetchTzevaAdomAlerts(sourceLabel: string): Promise<AlertEvent[]> {
+async function fetchTzevaAdomAlerts(sourceLabel: string): Promise<{ alerts: AlertEvent[]; ok: boolean; applicable: boolean }> {
   const alerts: AlertEvent[] = [];
+  let ok = false;
   try {
     const res = await fetchUpstream('https://api.tzevaadom.co.il/notifications', {
       timeout: 12000,
@@ -90,6 +102,7 @@ async function fetchTzevaAdomAlerts(sourceLabel: string): Promise<AlertEvent[]> 
     });
 
     if (res.ok) {
+      ok = true;
       const raw: unknown = await res.json();
       const parsed = tzevaAdomResponseSchema.safeParse(raw);
       const data: TzevaAdomAlert[] = parsed.success ? parsed.data : [];
@@ -138,12 +151,13 @@ async function fetchTzevaAdomAlerts(sourceLabel: string): Promise<AlertEvent[]> 
     );
   }));
 
-  return alerts;
+  return { alerts, ok, applicable: true };
 }
 
 // --- Proveedor: alertas por óblast de Ucrania vía alerts.com.ua ---
-async function fetchUkraineAlerts(sourceLabel: string): Promise<AlertEvent[]> {
+async function fetchUkraineAlerts(sourceLabel: string): Promise<{ alerts: AlertEvent[]; ok: boolean; applicable: boolean }> {
   const alerts: AlertEvent[] = [];
+  let ok = false;
   try {
     const res = await fetchUpstream('https://alerts.com.ua/api/states', {
       timeout: 12000,
@@ -151,6 +165,7 @@ async function fetchUkraineAlerts(sourceLabel: string): Promise<AlertEvent[]> {
       staleTtlMs: 5 * 60_000,
     });
     if (res.ok) {
+      ok = true;
       const raw: unknown = await res.json();
       const parsed = alertsUaSchema.safeParse(raw);
       const states = parsed.success ? (parsed.data.states ?? []) : [];
@@ -173,5 +188,5 @@ async function fetchUkraineAlerts(sourceLabel: string): Promise<AlertEvent[]> {
     const isTimeout = err instanceof Error && (err.message.includes('Timeout') || (err as NodeJS.ErrnoException).code === 'UND_ERR_CONNECT_TIMEOUT');
     if (!isTimeout) console.error('alerts.com.ua fetch error:', err);
   }
-  return alerts;
+  return { alerts, ok, applicable: true };
 }
