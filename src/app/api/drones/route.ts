@@ -26,6 +26,8 @@ interface Drone {
   count: number;
   place: string;     // translated destination/place
   text: string;      // translated description
+  placeOriginal: string;
+  textOriginal: string;
   time: string;
   confidence: number; // 0-100
   trail: [number, number][];
@@ -98,6 +100,8 @@ export async function GET(req: Request) {
             count: typeof m.count === 'number' ? m.count : 1,
             place,
             text,
+            placeOriginal: m.place || '',
+            textOriginal: m.text || '',
             time: m.date || new Date().toISOString(),
             confidence: typeof m.confidence_0_100 === 'number' ? m.confidence_0_100 : 0,
             trail,
@@ -121,6 +125,9 @@ export async function GET(req: Request) {
     });
   } catch (err) {
     console.error('Neptun drone fetch error:', err);
-    return NextResponse.json({ drones: [], count: 0, ballisticThreat: false, source: 'Neptun', error: 'fetch failed', updated: new Date().toISOString() }, { status: 200 });
+    return NextResponse.json(
+      { status: 'degraded', drones: [], count: 0, ballisticThreat: false, source: 'Neptun', error: 'neptun_unavailable', updated: new Date().toISOString() },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 }
