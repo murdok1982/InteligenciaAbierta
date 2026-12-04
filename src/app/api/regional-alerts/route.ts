@@ -3,6 +3,7 @@ import { parseXML, getTextContent } from '@/lib/fetcher';
 import { fetchUpstream } from '@/lib/upstream';
 import { getConflictFromRequest } from '@/lib/conflicts';
 import { scoreSeverity } from '@/lib/classify';
+import { safeHttpUrl } from '@/lib/security/safe-url';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,6 +35,7 @@ export async function GET(req: Request) {
 
   // Fetch 3 countries at a time to avoid rate limiting Google
   const results: { name: string; flag: string; events: CountryEvent[]; level: string }[] = [];
+  let failedCountries = 0;
 
   // Process in batches of 3
   for (let i = 0; i < countryQueries.length; i += 3) {
@@ -72,7 +74,7 @@ export async function GET(req: Request) {
               title,
               source,
               time: pubDate,
-              url: link,
+              url: safeHttpUrl(link) ?? '',
               severity: scoreSeverity(title),
               hoursAgo: Math.round(hoursAgo * 10) / 10,
             });
@@ -80,12 +82,13 @@ export async function GET(req: Request) {
 
           return { ...country, events };
         } catch {
-          return { ...country, events: [] };
+          throw new Error('country_feed_failed');
         }
       })
     );
 
     for (const r of batchResults) {
+      if (r.status === 'rejected') failedCountries += 1;
       if (r.status === 'fulfilled') {
         const c = r.value;
         results.push({
@@ -96,6 +99,10 @@ export async function GET(req: Request) {
         });
       }
     }
+  }
+
+  if (countryQueries.length > 0 && failedCountries === countryQueries.length) {
+    return NextResponse.json({ status: 'degraded', error: 'regional_alerts_unavailable', alerts: [] }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
 
   // Sort: most active first
