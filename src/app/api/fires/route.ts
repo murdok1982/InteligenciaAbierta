@@ -16,7 +16,8 @@ export async function GET(req: Request) {
     // Download global 24h fire data and filter to Middle East region
     const url = 'https://firms.modaps.eosdis.nasa.gov/data/active_fire/suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Global_24h.csv';
 
-    const res = await fetchUpstream(url, { timeout: 30000 });
+    // Global 24 h CSV is large; allow up to 64 MiB while still bounded.
+    const res = await fetchUpstream(url, { timeout: 30000, maxBytes: 64 * 1024 * 1024 });
     if (!res.ok) throw new Error('FIRMS data download failed');
 
     const text = await res.text();
@@ -97,12 +98,13 @@ export async function GET(req: Request) {
   } catch (err) {
     console.error('FIRMS fetch error:', err);
     return NextResponse.json({
+      status: 'degraded',
       total: 0,
       highIntensity: 0,
       possibleExplosions: 0,
       events: [],
       source: 'NASA FIRMS VIIRS',
-      error: 'Failed to fetch satellite data',
-    }, { status: 200 });
+      error: 'firms_unavailable',
+    }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
 }
