@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import MetricsBar from '@/components/panels/MetricsBar';
 import ThreatClock from '@/components/panels/ThreatClock';
 import NewsFeed from '@/components/panels/NewsFeed';
@@ -57,7 +58,7 @@ export default function Dashboard() {
       <div className="h-screen flex flex-col overflow-hidden bg-[var(--bg-primary)]">
         <header className="border-b border-[var(--border-color)] bg-[var(--bg-secondary)] shrink-0">
           <div className="flex items-center justify-between px-4 py-1.5">
-            <h1 className="text-sm font-bold tracking-[3px] text-[var(--cyan)]">IRONSIGHT</h1>
+            <h1 className="text-sm font-bold tracking-[3px] text-[var(--cyan)]">INTELIGENCIA ABIERTA</h1>
             <div className="flex items-center gap-4 text-[9px] text-[var(--text-secondary)]">
               <ConflictToggle />
               <span className="flex items-center gap-1">
@@ -96,9 +97,9 @@ export default function Dashboard() {
               <div className="absolute top-1/2 left-1/2 w-1.5 h-1.5 bg-[var(--cyan)] rounded-full -translate-x-1/2 -translate-y-1/2" />
             </div>
             <div>
-              <h1 className="text-sm font-bold tracking-[3px] text-[var(--cyan)]">IRONSIGHT</h1>
+              <h1 className="text-sm font-bold tracking-[3px] text-[var(--cyan)]">INTELIGENCIA ABIERTA</h1>
               <p className="text-[8px] text-[var(--text-secondary)] tracking-[2px]">
-                OSINT COMMAND CENTER // UNCLASSIFIED
+                OSINT COMMAND CENTER // IAO-X
               </p>
             </div>
           </div>
@@ -178,9 +179,11 @@ export default function Dashboard() {
         <div className="flex items-center gap-4">
           <HealthIndicator />
           <a href="/replay" className="hover:text-[var(--cyan)]">REPLAY</a>
+          <Link href="/intelligence" className="hover:text-[var(--cyan)]">INTEL</Link>
           <a href={`/api/export?conflict=${conflictKey}&format=geojson`} download className="hover:text-[var(--cyan)]" title="Descargar estado actual en GeoJSON">
             ⬇ EXPORT
           </a>
+          <span>BASED ON IRONSIGHT (MIT) · NOBLER WORKS</span>
           <span>ALL DATA: PUBLIC / OSINT</span>
           <span>CLASSIFICATION: UNCLASSIFIED // FOUO</span>
         </div>
