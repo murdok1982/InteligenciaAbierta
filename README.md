@@ -1,329 +1,270 @@
-<div align="center">
+# INTELIGENCIA ABIERTA — IAO-X
 
-<a href="https://noblerworks.com/"><img src="https://raw.githubusercontent.com/NoblerWorks-HQ/IRONSIGHT/main/nobler-works-banner.JPG" alt="Nobler Works" width="400"></a>
+**Plataforma OSINT de análisis multidominio con procedencia trazable, fusión de evidencias, grafo de conocimiento e IA local con abstención.**
 
-### Built by [Nobler Works](https://noblerworks.com/)
+[![CI](https://github.com/murdok1982/InteligenciaAbierta/actions/workflows/ci.yml/badge.svg)](https://github.com/murdok1982/InteligenciaAbierta/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
-We build OSINT tools, real-time dashboards, and custom software for clients who need to move fast and see clearly.<br>
-If you want something like IRONSIGHT built for your domain, [get in touch](https://noblerworks.com/).
-
-[![Website](https://img.shields.io/badge/Website-000000?style=for-the-badge&logo=googlechrome&logoColor=white)](https://noblerworks.com/)
-[![X](https://img.shields.io/badge/X-000000?style=for-the-badge&logo=x&logoColor=white)](https://x.com/Nobler_Works)
-[![YouTube](https://img.shields.io/badge/YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://www.youtube.com/@NoblerWorks)
-[![TikTok](https://img.shields.io/badge/TikTok-000000?style=for-the-badge&logo=tiktok&logoColor=white)](https://www.tiktok.com/@noblerworks)
-[![Threads](https://img.shields.io/badge/Threads-000000?style=for-the-badge&logo=threads&logoColor=white)](https://www.threads.com/@noblerworks)
-
-</div>
+> Basada en [IRONSIGHT](https://github.com/NoblerWorks-HQ/IRONSIGHT) (MIT) de **Nobler Works**. Mantenida y ampliada por **Gustavo Lobato**, incluyendo los teatros adicionales, capas OSINT, alertas SSE, historial/replay, AIS, NOTAM, exportación y el nuevo núcleo de inteligencia IAO-X. Los datos pertenecen a sus respectivos proveedores.
 
 ---
 
-# IRONSIGHT
+## 1. Qué es
 
-![IRONSIGHT Dashboard](https://raw.githubusercontent.com/NoblerWorks-HQ/IRONSIGHT/main/ironsight2.png)
+Inteligencia Abierta transforma información pública y heterogénea en **conocimiento estructurado, verificable y contextualizado**:
 
-Real-time OSINT command center for monitoring active conflicts. A single dashboard that aggregates open-source intelligence from news, Telegram, military tracking, financial markets, satellite thermal data, and live air-threat feeds.
+- **Evidencia antes que suposición.** Cada registro conserva fuente, URL, atribución, licencia, fecha de publicación, primera captura e ingesta.
+- **Procedencia por diseño.** Publicado ≠ capturado ≠ ingerido. Nunca se sobrescribe el original con una traducción o un resumen.
+- **Seguridad por diseño.** CSP con nonce, allowlist de upstreams (anti-SSRF), límites de respuesta, rate limiting, escape contextual de todo HTML de Leaflet.
+- **IA que se abstiene.** El análisis local-first solo cita evidencia suministrada; si no hay modelo o evidencia, falla cerrado en lugar de inventar.
+- **Human-in-the-loop.** Hechos observados, afirmaciones de fuentes, evaluaciones del analista e hipótesis de IA se muestran separados.
+- **Sin datos fabricados.** La confianza no está calibrada y se muestra como *No calibrada*, no como un porcentaje arbitrario.
 
-> **Maintenance & enhancements:** this project is actively maintained by **Gustavo Lobato**, who has **corrected defects (fallos)** and **extended capabilities (capacidades)** — including the OSINT map layers, live alert push, history/replay, naval AIS, NOTAM airspace closures, source health, OSINT export, and the Taiwan/China theater. See [Recent Improvements & Fixes](#recent-improvements--fixes).
+No es un dashboard que aparenta ser inteligencia: es un pipeline con contratos, pruebas y límites explícitos.
 
-**Three theaters, one dashboard.** A toggle in the header flips the entire dashboard between:
+---
 
-- **Iran / Israel** — the Middle East theater (default)
-- **Russia / Ukraine** — the Eastern Europe theater
-- **Taiwan / China** — the Taiwan-Strait theater
+## 2. Estado de implementación
 
-Every panel, map layer, and data feed re-points to the selected conflict. Your choice is remembered across reloads.
+Estados: **IMPLEMENTED** (existe y está cableado), **TESTED** (prueba automatizada), **VERIFIED** (build + tests + ejecución), **EXPERIMENTAL**, **NOT_IMPLEMENTED**.
 
-Built with Next.js, TypeScript, Tailwind CSS, and Leaflet. **No API keys required. Completely free to run.**
+| Capacidad | Estado | Evidencia |
+| :--- | :--- | :--- |
+| Dashboard OSINT 3 teatros (24 rutas API) | **VERIFIED** | `npm test`, `next build`, runtime smoke test |
+| Modelo canónico + provenance (Módulo C) | **TESTED** | `tests/intel.test.ts` |
+| Source Registry (Módulo A) | **TESTED** | `tests/intel.test.ts` |
+| Ingesta/normalización/dedupe + store JSONL | **TESTED** | `tests/store.test.ts` |
+| Fusión temporal/entidades/contradicciones/tendencias | **TESTED** | `tests/intel.test.ts` |
+| Knowledge graph con evidencia por arista | **TESTED** | `tests/intel.test.ts` |
+| IA local Ollama/OpenAI-compatible con citas verificadas | **TESTED (unit)** | `tests/ai-guard.test.ts`; requiere modelo local para E2E |
+| Casos de analista + informes MD/JSON/CSV/GeoJSON | **TESTED** | `tests/store.test.ts`, `tests/intel.test.ts` |
+| Analyst Workbench `/intelligence` | **TESTED (visual)** | Build + capturas reales 375/768/1440 en `reports/validation/screenshots/` |
+| Alertas por reglas con dedupe y límite por fuente | **TESTED** | `tests/intel.test.ts` |
+| Hardening XSS/SSRF/CSP/rate-limit/SSE | **TESTED** | `tests/escape.test.ts`, `leaflet-sinks.test.ts`, `security-policy.test.ts`, `security-headers.test.ts`, `sse-cleanup.test.ts` |
+| Autenticación multiusuario / RBAC / MFA | **NOT_IMPLEMENTED** | Modo local de usuario único; ver §10 |
+| PostgreSQL/PostGIS/pgvector | **NOT_IMPLEMENTED** | Ruta de migración documentada en `.factory/ARCHITECTURE.md` |
+| Benchmark de calibración de confianza | **NOT_IMPLEMENTED** | Por eso no se muestran porcentajes |
+| Suite E2E Playwright | **NOT_IMPLEMENTED** | CI ejecuta unitarias, typecheck, lint, build y auditoría |
 
-> IRONSIGHT does not own, generate, or claim credit for any of the underlying data. It is a viewer that surfaces publicly available, third-party, open-source feeds — all of which belong to and are credited to their respective providers (see [Data Sources](#data-sources) and [Credits & Attribution](#credits--attribution)).
+---
 
-## Features
+## 3. Arquitectura
 
-- **Conflict Toggle** — Switch the whole dashboard between the Iran/Israel, Russia/Ukraine and Taiwan/China theaters; selection persists in the browser
-- **Live Intel Feed** — Per-theater RSS news aggregation with relevance filtering and sports/entertainment noise removal
-- **Telegram OSINT** — Public Telegram channels scraped in real time with auto-translation (Hebrew/Arabic/Farsi, Ukrainian/Russian Cyrillic, and Chinese where relevant)
-- **Theater Map** — Interactive Leaflet map with military aircraft, naval vessels, strike markers from news and Telegram, missile trajectory arcs, range rings, country-border overlay, and a distance-measurement tool
-- **Live Drone / Missile Tracker** *(Russia/Ukraine)* — Real-time Shahed drone, cruise/ballistic missile, and glide-bomb (KAB) tracks with heading, movement trails, and confidence, rendered on the map and listed in the alert panel
-- **Air-Raid Alert Status** — Israeli Home Front Command (Pikud HaOref) sirens for the Middle East, and Ukrainian oblast air-raid alerts for Eastern Europe, with audio notifications and on-map sirens/arcs
-- **Conflict Monitor** — Categorized events (strikes, defense, diplomatic, nuclear) with per-theater geocoding
-- **Missile / Strike Tracker** — Weapon-type classification and severity scoring
-- **Regional Threat Monitor** — Per-country threat levels across the theater's neighbors
-- **Military Airspace** — Live military aircraft tracking via adsb.lol, region-filtered per theater
-- **Naval Tracker** — Known vessel positions (Persian Gulf / Red Sea / Eastern Med, or Black Sea / Sea of Azov)
-- **Defense & Markets** — Defense-contractor stocks, indices, VIX, gold, USD via Yahoo Finance
-- **Crypto Markets** — Bitcoin, Ethereum, Solana, BNB with 24h price changes
-- **Prediction Markets** — Live Polymarket odds relevant to the selected conflict
-- **Energy Markets** — WTI, Brent, natural gas, heating oil, gasoline via Yahoo Finance
-- **Satellite Thermal Detect** — NASA FIRMS fire/explosion detection, region-filtered per theater
-- **Global Unrest Layer** *(GDELT)* — 24h protest/riot/unrest events worldwide as a toggleable map layer
-- **Earthquake Layer** *(USGS)* — M4.5+ events in the last 24h; theater events highlighted
-- **Curated Conflict Events** *(ACLED, optional)* — analyst-curated battle/explosion/civilian-violence events for the theater (needs free API key)
-- **Live Naval AIS** *(aisstream.io, optional)* — real military-vessel positions merged into the naval tracker (needs free API key)
-- **Airspace Closures / NOTAM** *(FAA, optional)* — closure and restricted-airspace NOTAMs per theater in the MIL AIRSPACE panel (needs free API key)
-- **Alert Push (SSE)** — air-raid alerts stream over Server-Sent Events with automatic polling fallback and browser notifications
-- **History & Replay** *(optional)* — set `DATA_DIR` to persist alerts/strikes/drones/fires as JSONL and replay the last 24h on `/replay` with a time slider
-- **Source Health** — `/api/health` probes all upstreams and the footer shows a live status dot
-- **OSINT Export** — one-click GeoJSON/JSON snapshot of alerts, fires, drones and ships (`/api/export`)
+Monolito modular Next.js (App Router). Sin microservicios innecesarios; sin base de datos obligatoria.
 
-## Data Sources
-
-**All data comes from free, publicly accessible endpoints and requires no API keys.** None of it is owned by this project — see [Credits & Attribution](#credits--attribution).
-
-### Live APIs & Feeds
-
-| Service | Data | Provider | Cost |
-|---------|------|----------|------|
-| Yahoo Finance | Stocks, indices, commodities, oil futures | Yahoo | Free, no key |
-| CoinGecko | Cryptocurrency prices (BTC, ETH, SOL, BNB) | CoinGecko | Free, no key |
-| Polymarket | Prediction-market odds | Polymarket (Gamma API) | Free, no key |
-| NASA FIRMS | Fire / thermal-anomaly satellite data | NASA | Free, no key |
-| adsb.lol | Military aircraft ADS-B tracking | Community ADS-B network | Free, no key |
-| Tzeva Adom | Israeli missile/rocket/drone alerts | Community mirror of Pikud HaOref | Free, no key |
-| alerts.com.ua | Ukrainian oblast air-raid alerts (EN names) | alerts.com.ua | Free, no key |
-| Neptun | Ukraine real-time drone/missile/KAB tracks | neptun.in.ua | Free, no key |
-| GDELT GEO 2.0 | Global protest/riot/unrest events (24h) | GDELT Project | Free, no key |
-| USGS | Global earthquake events (M4.5+, 24h) | USGS | Free, no key |
-| aisstream.io | Live vessel AIS positions (military ships) | aisstream.io | Free key |
-| ACLED | Analyst-curated conflict-event dataset (7d) | ACLED | Free key |
-| FAA | Airspace-closure NOTAMs | FAA External API | Free key |
-| Google News RSS | Keyword/location-scoped news aggregation | Google | Free, no key |
-| Google Translate | Hebrew/Arabic/Farsi + Ukrainian/Russian translation | Google (unofficial) | Free, no key |
-| Telegram | Public channel posts via embed scraping | Telegram | Free, no key |
-
-### Map
-
-| Layer | Provider | License |
-|-------|----------|---------|
-| Dark basemap tiles | [CARTO](https://carto.com/) Dark Matter, data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | ODbL / CARTO attribution |
-| Country border lines | [Natural Earth](https://www.naturalearthdata.com/) `ne_50m_admin_0_boundary_lines_land` | Public domain |
-| Map engine | [Leaflet](https://leafletjs.com/) | BSD-2-Clause |
-
-### News RSS Feeds
-
-<details>
-<summary><strong>Iran / Israel theater</strong></summary>
-
-BBC Middle East, New York Times Middle East, Al Jazeera, Reuters World, CNN Middle East, Fox News World, Wall Street Journal, Times of Israel, Jerusalem Post, Ynet News, N12 (Mako), Walla News, Haaretz, PressTV (Iran), The National (UAE/GCC), Drop Site News, Breaking Defense, Long War Journal, Military Times, War on the Rocks, CENTCOM, U.S. DoD, and conflict-scoped Google News searches.
-</details>
-
-<details>
-<summary><strong>Russia / Ukraine theater</strong></summary>
-
-BBC Europe, New York Times Europe, Al Jazeera, Reuters World, Fox News World, Wall Street Journal, Kyiv Independent, Ukrainska Pravda (EN), Kyiv Post, The New Voice of Ukraine (NV), Ukrinform, TASS, RT, The Moscow Times, Meduza (EN), Breaking Defense, Military Times, War on the Rocks, U.S. DoD, and war-scoped Google News searches.
-</details>
-
-<details>
-<summary><strong>Taiwan / China theater</strong></summary>
-
-Taipei Times, Focus Taiwan (CNA), South China Morning Post, BBC China, New York Times Asia-Pacific, Al Jazeera, Reuters World, Fox News World, Wall Street Journal, Breaking Defense, Military Times, War on the Rocks, U.S. DoD, and Taiwan-Strait-scoped Google News searches.
-</details>
-
-### Telegram Channels
-
-Public channels only, scraped via Telegram's public embed endpoint. Channels are periodically activity-checked; the Russia/Ukraine set was last verified for recent activity in July 2026.
-
-<details>
-<summary><strong>Iran / Israel theater</strong></summary>
-
-IDF Official, Rocket Alert, Alert Israel, Times of Israel, Abu Ali Express, OSINT Defender, Warfare Analysis, RN Intel, GeoPol Watch, ME Spectator (×2), Hamas-Israel War, PressTV, Iran International, Fars News, Tasnim News, Saberin (IRGC), DefaPress (Iran MOD), IRGC Official, Fotros Resistance, Quds News, Al-Saa EN, The Cradle, Drop Site News, France 24, WAM (UAE), Gulf News (UAE), Ali Bk, Al Jazeera, Bint Jbeil, Kian Meli (Iran).
-</details>
-
-<details>
-<summary><strong>Russia / Ukraine theater</strong></summary>
-
-**Ukrainian official / military:** UA General Staff, UA Air Force (kpszsu), Zelensky Official, Operatyvno ZSU, Ukraine NOW.
-
-**Ukrainian outlets:** Kyiv Independent, Ukrainska Pravda, UNIAN, Suspilne, Trukha UA, NEXTA, Insider UA, LIGA-adjacent aggregators, BBC Ukraine, Radio Svoboda.
-
-**Ukrainian journalists / independents:** Yuriy Butusov, Serhii Sternenko, Serhii Flash, Lachen, Anton Gerashchenko (EN), Tsaplienko, Motolko (Belarus).
-
-**Russian state / war correspondents:** RIA Novosti, Russian MoD, Readovka, WarGonzo, RV Voenkor, Poddubny, Colonel Cassad, Grey Zone, Two Majors, Kots, Kotenok.
-
-**Independent Russian journalists / outlets:** Meduza, Astra, Mediazona, Agentstvo, Holod, Maxim Katz.
-
-**OSINT aggregators:** OSINT Defender, War Monitor, DeepState UA, Rybar.
-</details>
-
-<details>
-<summary><strong>Taiwan / China theater</strong></summary>
-
-International OSINT aggregators plus Asia-defense watchers (OSINT Defender, War Monitor, Naval News, SeaWaves, Global Times). This set is a starting point — public channels on the strait change often, so verify activity before relying on it.
-</details>
-
-### Polling Intervals
-
-| Feed | Interval |
-|------|----------|
-| Air-raid alerts (Pikud HaOref / alerts.com.ua) | 15 seconds |
-| Drone / missile tracker (Neptun) | 20 seconds |
-| Telegram channels | 60 seconds |
-| Regional threat monitor | 60 seconds |
-| News RSS | 90 seconds |
-| Strikes | 2 minutes |
-| Conflicts / Flights | 3 minutes |
-| Naval | 5 minutes |
-| Markets, Oil, Crypto & Polymarket | 10 minutes |
-| Fires (NASA FIRMS) | 10 minutes |
-| Global unrest layer (GDELT) | 10 minutes |
-| Curated events (ACLED) | On theater toggle / 15 minutes |
-| Airspace closures (NOTAM) | 15 minutes |
-| Earthquakes (USGS) | 15 minutes |
-| Live naval AIS (aisstream) | Push (WebSocket), stale >30 min dropped |
-| Air-raid alerts push (SSE) | 15 seconds server push |
-| Source health | 60 seconds |
-
-## Getting Started
-
-**Prerequisite:** Node.js 22 (see [`.nvmrc`](.nvmrc); run `nvm use` if you use nvm). No API keys or environment variables required.
-
-Optional environment variables unlock extra capabilities (see [`.env.example`](.env.example)):
-
-| Variable | Unlocks |
-|----------|---------|
-| `DATA_DIR` | History persistence + `/replay` time-slider page |
-| `AISSTREAM_API_KEY` | Live naval AIS positions (aisstream.io, free) |
-| `ACLED_API_KEY` + `ACLED_EMAIL` | Curated conflict-events map layer (ACLED, free) |
-| `FAA_NOTAM_CLIENT_ID` + `FAA_NOTAM_CLIENT_SECRET` | Airspace-closure NOTAMs (FAA, free) |
-
-```bash
-npm install   # or: npm ci
-npm run dev
+```text
+src/
+├── app/
+│   ├── page.tsx                  # Dashboard OSINT (3 teatros)
+│   ├── intelligence/             # Analyst Workbench (fusion/sources/graph/cases/AI)
+│   ├── replay/                   # Replay temporal
+│   └── api/
+│       ├── news|conflicts|…      # 24 conectores OSINT existentes
+│       ├── intel/feed            # Ingesta + normalización + fusión
+│       ├── intel/sources         # Source Registry + salud
+│       ├── intel/graph           # Grafo de conocimiento
+│       ├── intel/alerts          # Early warning por reglas
+│       ├── intel/records         # Evidencia almacenada
+│       ├── intel/analyze         # IA local con citas obligatorias
+│       ├── intel/status          # Capacidades reales
+│       └── cases/…               # Casos, notas, hipótesis, export
+├── components/
+│   ├── map/                      # Leaflet endurecido (esc + place references)
+│   ├── panels/                   # Paneles del dashboard
+│   └── intel/                    # UI del workbench
+└── lib/
+    ├── ai/                       # Provider, agentes, prompt-guard, auditoría
+    ├── intel/                    # Canon, registry, normalize, store, fusion, graph, rules, report, cases
+    └── security/                 # Allowlist upstream / anti-SSRF
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and use the **THEATER** toggle in the header to switch conflicts.
+### Flujo de datos
 
-To build for production:
+```text
+Fuente pública
+  → fetchUpstream (allowlist HTTPS, timeout, tamaño máximo, circuit breaker, stale)
+  → parseo (XML endurecido / JSON + Zod)
+  → normalización canónica (hash, calidad de completitud, entidades, topics)
+  → deduplicación semántica
+  → persistencia append-only (DATA_DIR) o memoria acotada
+  → fusión determinista (reglas + evidencia + limitaciones)
+  → grafo / alertas / informes / análisis IA con abstención
+```
+
+Documentación detallada: [`.factory/ARCHITECTURE.md`](.factory/ARCHITECTURE.md), [`.factory/DATA_MODEL.md`](.factory/DATA_MODEL.md), [`.factory/API_CONTRACTS.md`](.factory/API_CONTRACTS.md), [`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md).
+
+---
+
+## 4. Seguridad
+
+- **XSS:** todo popup/tooltip/divIcon de Leaflet pasa por `esc()` (`src/lib/escapeHtml.ts`). Prueba con payload `<img onerror>` en `tests/escape.test.ts`.
+- **SSRF:** allowlist de hosts derivada de la configuración + validación de esquema/puerto/credenciales/IP privada y revalidación tras redirecciones (`src/lib/security/upstream-policy.ts`).
+- **Cabeceras:** CSP con nonce por petición, `strict-dynamic`, `frame-ancestors 'none'`, HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` (`src/proxy.ts`).
+- **Rate limiting:** límites por ruta; no confía en `X-Forwarded-For` salvo `TRUST_PROXY=1`; `429` + `Retry-After`.
+- **CSRF:** se rechazan escrituras con `Origin` cross-site.
+- **Errores degradados:** las rutas devuelven `503` + `status: degraded` en lugar de `200` con datos vacíos (ships, flights, drones, polymarket, notams, ACLED, export interno).
+- **SSE:** heartbeat, limpieza de timers, abort, vida máxima de 30 min.
+- **Secretos:** solo variables de entorno; nunca se serializan en el Source Registry ni en respuestas.
+
+Auditoría y hallazgos: [`.factory/SECURITY_AUDIT.md`](.factory/SECURITY_AUDIT.md), [`docs/security/THREAT_MODEL.md`](docs/security/THREAT_MODEL.md).
+
+---
+
+## 5. Inicio rápido (ruta nativa, sin Docker)
+
+Requisitos: **Node.js ≥ 22**, npm.
+
+```bash
+npm ci
+cp .env.example .env.local     # opcional
+npm run dev                    # http://localhost:3000
+```
+
+Producción:
 
 ```bash
 npm run build
 npm start
 ```
 
-## Development
+Docker (opcional):
 
 ```bash
-npm run lint        # ESLint 9 (flat config)
-npm run typecheck   # tsc --noEmit
-npm test            # Vitest (unit tests for schemas, cache, classification, history)
-npm run build       # Production build
+docker build -t inteligencia-abierta .
+docker compose up --build      # persistencia en ./data
 ```
 
-CI runs all of the above automatically on every push to `main` (see `.github/workflows/ci.yml`).
+### Variables de entorno
 
-## Run with Docker
+Todas son opcionales. El dashboard funciona sin claves.
 
-Prefer to run it isolated from your host (no local Node install, sandboxed dependencies and network)? A multi-stage `Dockerfile` produces a slim (~215 MB) standalone image that runs as a non-root user. No API keys or environment variables are needed.
+| Variable | Efecto | Por defecto |
+| :--- | :--- | :--- |
+| `DATA_DIR` | Persistencia JSONL de historial, evidencia, casos y auditoría IA | Memoria (se pierde al reiniciar) |
+| `TRUST_PROXY` | Confiar en `X-Forwarded-For` (solo detrás de proxy propio) | `0` |
+| `INTERNAL_BASE_URL` | Base interna para `/api/export` (evita SSRF vía Host) | `http://127.0.0.1:$PORT` |
+| `INTEL_ALLOW_FORCE` | Permite `?force=1` en el pipeline | `0` |
+| `AISSTREAM_API_KEY` | AIS militar en vivo | Desactivado |
+| `ACLED_API_KEY` / `ACLED_EMAIL` | Capa ACLED | Desactivado |
+| `FAA_NOTAM_CLIENT_ID` / `_SECRET` | NOTAMs | Desactivado |
+| `OLLAMA_MODEL` | Modelo local para `/api/intel/analyze` | Sin IA (503 honesto) |
+| `OLLAMA_BASE_URL` | Endpoint Ollama | `http://127.0.0.1:11434` |
+| `AI_BASE_URL` / `AI_MODEL` / `AI_API_KEY` | Alternativa OpenAI-compatible local | Desactivado |
+| `AI_ALLOW_REMOTE` | Permitir host de IA no loopback | `0` |
+
+---
+
+## 6. API principal
+
+| Método | Ruta | Descripción |
+| :--- | :--- | :--- |
+| GET | `/api/news`, `/api/conflicts`, `/api/strikes`, `/api/telegram` | Feeds OSINT por teatro (`?conflict=`) |
+| GET | `/api/alerts`, `/api/alerts/stream` | Alertas (REST + SSE) |
+| GET | `/api/flights`, `/api/ships`, `/api/fires`, `/api/earthquakes`, `/api/gdelt`, `/api/acled`, `/api/notams` | Capas GEOINT/OSINT |
+| GET | `/api/markets`, `/api/oil`, `/api/crypto`, `/api/polymarket` | Mercados |
+| GET | `/api/history` | Historial persistido (máx. 2.000 registros) |
+| GET | `/api/export` | Snapshot GeoJSON/JSON |
+| GET | `/api/health` | Salud de upstreams + circuit breakers |
+| GET | `/api/intel/feed` | Evidencia canónica + correlaciones |
+| GET | `/api/intel/sources` | Source Registry + salud |
+| GET | `/api/intel/graph` | Grafo con evidencia por arista |
+| GET | `/api/intel/alerts` | Alertas por reglas |
+| GET | `/api/intel/records` | Evidencia almacenada |
+| GET | `/api/intel/status` | Capacidades reales |
+| POST | `/api/intel/analyze` | IA local con citas verificadas o abstención |
+| GET/POST | `/api/cases` | Listar/crear casos |
+| GET/PATCH | `/api/cases/:id` | Detalle / notas, hipótesis, evidencia |
+| GET | `/api/cases/:id/export` | `markdown`, `json`, `csv`, `geojson` |
+
+Contratos completos: [`.factory/API_CONTRACTS.md`](.factory/API_CONTRACTS.md).
+
+---
+
+## 7. Procedencia, calidad y epistemología
+
+Cada registro canónico incluye:
+
+- UUID, `sourceId`, URL, atribución, licencia y términos.
+- `publishedAt` (fuente), `firstSeenAt` (primera captura), `ingestedAt` (procesamiento), todos en UTC.
+- `contentHash` SHA-256 para deduplicación.
+- `claimClass`: `OBSERVED_FACT`, `SOURCE_CLAIM`, `ANALYST_ASSESSMENT`, `AI_HYPOTHESIS`, `UNVERIFIED`, `CONTRADICTED`.
+- `quality`: rubric de **completitud** (0–100), nunca probabilidad de verdad.
+- `confidence`: `null` + `calibrated:false` hasta disponer de evaluación empírica.
+
+Los informes distinguen: resumen ejecutivo, hallazgos, hechos con procedencia documentada, afirmaciones de fuentes, contradicciones, confianza y limitaciones, cronología, contexto geográfico, fuentes y evaluación del analista.
+
+---
+
+## 8. IA local y gobernanza
+
+- Proveedores: **Ollama** (recomendado) o servidor local compatible con OpenAI. Sin APIs comerciales para funciones centrales.
+- Roles declarados: Director, Source, News, Event, GEOINT, Entity, Contradiction, Trend, Report y Auditor.
+- Toda salida incluye proveedor, modelo, versión de prompt, timestamp, referencias de entrada, evidencia usada, limitaciones y estado.
+- **Defensa anti-prompt-injection:** la evidencia se delimita como dato no confiable, se neutralizan delimitadores y se marcan inyecciones sospechosas.
+- **Citas verificadas:** si el modelo cita un ID que no fue suministrado, la respuesta se **rechaza** (`422 invented_citations`).
+- **Abstención:** sin evidencia o sin modelo → `abstained` o `503 unavailable`. Nunca una respuesta inventada.
+- Auditoría local en `DATA_DIR/ai-audit-YYYYMM.jsonl` (hash de la pregunta, no su texto).
+
+Ver [`.factory/AI_GOVERNANCE.md`](.factory/AI_GOVERNANCE.md).
+
+---
+
+## 9. Testing y quality gates
 
 ```bash
-docker compose up --build
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm audit --omit=dev --audit-level=high
 ```
 
-Then open [http://localhost:3000](http://localhost:3000). Stop with `Ctrl+C` (or `docker compose down`).
+Estado verificado en esta iteración:
 
-Or without Compose:
+- `128` pruebas unitarias/integración en 21 archivos, en verde.
+- TypeScript estricto sin errores.
+- ESLint sin errores (warnings justificados de hooks/Leaflet).
+- `next build` correcto.
+- `npm audit` → **0 vulnerabilidades** tras actualizar Next 16.4.6, React 19.3.1, Zod 4.6.7, `@xmldom/xmldom` 0.9.12, `ws` 8.23.1 y Vitest 4.1.12.
 
-```bash
-docker build -t ironsight .
-docker run --rm -p 3000:3000 ironsight
-```
+Estrategia: [`.factory/TEST_STRATEGY.md`](.factory/TEST_STRATEGY.md). Baseline reproducible: [`reports/validation/BASELINE.md`](reports/validation/BASELINE.md).
 
-To use a different host port, map it (e.g. `-p 8080:3000`) or edit the `ports` mapping in `docker-compose.yml`.
+---
 
-## Tech Stack
+## 10. Limitaciones conocidas (honestidad operativa)
 
-- **Framework:** Next.js 16 (App Router)
-- **Language:** TypeScript
-- **Styling:** Tailwind CSS
-- **Maps:** Leaflet / React-Leaflet
-- **XML Parsing:** @xmldom/xmldom
+1. **Modo local de usuario único.** No hay autenticación, RBAC, MFA ni multiusuario; no se debe exponer la instancia a Internet sin un proxy autenticado.
+2. **Persistencia JSONL**, no PostgreSQL/PostGIS. Suficiente para una instancia; la migración está documentada pero **no implementada**.
+3. **El grafo es una proyección en lectura**, no una base de grafos. Adecuado para volúmenes locales; no para millones de aristas.
+4. **Extracción de entidades por regex**, no NER calibrado. Puede faltar o duplicar entidades.
+5. **Sin calibración de confianza.** No se muestran porcentajes; sería fabricación.
+6. **Traducción automática** mediante endpoint no oficial de Google. El original se conserva, pero la traducción puede fallar o ser imprecisa.
+7. **Cobertura E2E Playwright pendiente.** El build y los endpoints se han probado en runtime, no con navegador automatizado.
+8. **Datos de terceros.** Disponibilidad, exactitud y licencias dependen de cada proveedor; las posiciones navales estáticas son referencias públicas aproximadas.
+9. **Sin función operativa.** La plataforma es analítica y de apoyo a decisiones humanas; no genera objetivos, trayectorias ni instrucciones de empleo.
 
-## Architecture
+---
 
-Each conflict is a config object under `src/lib/conflicts/` describing everything theater-specific (map center/cities, keywords, RSS feeds, Telegram channels, alert provider, bounding boxes, etc.). A React context (`useConflict`) exposes the active conflict to the UI, and a `useConflictFeed` hook appends the selected conflict to every API request so the routes serve the right theater. Adding a new conflict is mostly a matter of adding a config file and registering it.
+## 11. Atribución y licencia
 
-Shared infrastructure:
+- Proyecto original: **IRONSIGHT** — Nobler Works, licencia MIT.
+- Mantenimiento y ampliaciones: **Gustavo Lobato** ([@murdok1982](https://github.com/murdok1982)).
+- Nuevas contribuciones IAO-X: modelo canónico, Source Registry, fusión explicable, grafo con evidencia, IA local con abstención, casos/informes, hardening de seguridad y workbench de análisis.
+- Datos: pertenecen a sus proveedores (Google News y medios originales, Telegram, adsb.lol, NASA FIRMS, USGS, GDELT, ACLED, FAA, Yahoo Finance, CoinGecko, Polymarket, Tzeva Adom, alerts.com.ua, Neptun, aisstream.io).
 
-- **`src/lib/alertProviders.ts`** — single source of truth for air-raid alerts (per-theater provider, 90 s sticky cache). Used by the REST endpoint, the SSE stream, the OSINT export, and the history recorder, so they can never drift apart.
-- **`src/lib/history.ts`** — append-only JSONL persistence (`DATA_DIR`); one file per type per day, 7-day retention, writes serialized per file. Powers `/api/history` and the `/replay` page.
-- **`src/lib/ais.ts`** — optional singleton WebSocket to aisstream.io that merges live military vessels into `/api/ships`; auto-reconnects and drops stale (>30 min) positions.
-- **`src/proxy.ts`** — Next.js 16 middleware (the `middleware.ts` successor) enforcing an in-memory sliding-window rate limit on `/api/*`.
-- **`src/lib/schemas.ts`** — Zod schemas validating every upstream payload (GeoJSON, ACLED, USGS, NOTAM) before it reaches the UI.
+Licencia del código: **MIT** (ver [`LICENSE`](./LICENSE)). No se reclama propiedad sobre datos de terceros.
 
-## Recent Improvements & Fixes
+---
 
-*Work carried out by Gustavo Lobato — corrections and capability extensions.*
+## 12. Documentación
 
-- **Third theater: Taiwan / China** — new theater config with its own map center, cities, launch sites, strike geocoding, naval vessels, NOTAM locations, ACLED countries, RSS/TG sources and a TAIWAN / CHINA toggle button; air-raid panel shows a clear note since no free siren feed exists for it.
-- **New map layers** — Global unrest (GDELT), earthquakes (USGS) and curated conflict events (ACLED, optional) as toggleable Leaflet layers with per-event popups, colors and radius scaling.
-- **Live naval AIS** — optional aisstream.io WebSocket feed merged into the naval tracker; `type`, speed/course and MMSI shown, stale tracks dropped.
-- **Airspace closures** — optional FAA NOTAM feed surfaces closure/restricted-airspace NOTAMs per theater in the MIL AIRSPACE panel.
-- **Alert push** — `/api/alerts/stream` SSE transport (15 s) with automatic REST-polling fallback; browser notifications fire on **new** active alerts, not just CLEAR→ACTIVE transitions; the feed keeps running with the tab hidden.
-- **History & replay** — alerts/strikes/drones/fires persisted as JSONL (7-day retention) and a `/replay` time-slider page over the last 24 h.
-- **Source health** — `/api/health` probes all upstreams; the footer shows a live OK/degraded/down dot with per-source tooltip.
-- **OSINT export** — one-click GeoJSON/JSON snapshot (`/api/export`).
-- **Fixes** — `next.config.ts` cleaned up (removed stale `experimental` flag; `standalone` kept); NOTAM route type-predicate bug and `useAlertFeed` set-state-in-effect lint error fixed; history reader made day-bounded so queries never iterate from epoch.
-- **Tooling** — ESLint 9 flat config, `npm run typecheck`, Vitest suite (53 tests) and a GitHub Actions CI pipeline.
-
-## Credits & Attribution
-
-IRONSIGHT is a **viewer**, not a data owner. Every feed, dataset, headline, alert, track, tile, and post surfaced by this dashboard is the property of its respective provider and is used here, unmodified in substance, purely to point back to the original source. We claim **no ownership or credit** for any third-party data or open-source project listed below, and we are grateful to the people and communities who make them freely available:
-
-- **News:** the news organizations and wire services listed above, via their public RSS feeds
-- **Air-raid alerts:** [Pikud HaOref](https://www.oref.org.il/) via the community Tzeva Adom mirror; Ukrainian oblast alerts via [alerts.com.ua](https://alerts.com.ua/)
-- **Drone / missile tracking:** [Neptun](https://neptun.in.ua/) (neptun.in.ua)
-- **Aircraft:** [adsb.lol](https://www.adsb.lol) community ADS-B network
-- **Satellite thermal:** [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/)
-- **Markets / energy:** Yahoo Finance; **crypto:** [CoinGecko](https://www.coingecko.com/); **prediction markets:** [Polymarket](https://polymarket.com/)
-- **Maps:** [Leaflet](https://leafletjs.com/), basemap by [CARTO](https://carto.com/) with data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, borders from [Natural Earth](https://www.naturalearthdata.com/)
-- **Translation:** Google Translate (unofficial endpoint)
-- **Social OSINT:** public Telegram channels, owned by their respective operators
-
-If you are a provider listed here and would like your source removed or its attribution changed, please [contact us](https://noblerworks.com/).
-
-## Legal Disclaimer
-
-### Purpose and Scope
-
-This project is provided strictly for **educational and research purposes**. It demonstrates techniques for aggregating publicly available open-source intelligence (OSINT) using modern web technologies. It is not intended for commercial use, resale of data, or any activity that violates applicable laws or third-party terms of service.
-
-### Data Sources
-
-All data is sourced from publicly accessible endpoints. No paywalls are bypassed, no authentication is circumvented, and no copyrighted content is reproduced in full — only headlines, links, and publicly available metadata are displayed.
-
-### Unofficial Endpoints
-
-Some data sources rely on **unofficial or undocumented public endpoints**, including but not limited to: Yahoo Finance chart data, Google Translate, Telegram channel embeds, Google News RSS, and community alert/tracking feeds. These endpoints:
-
-- Are not officially supported APIs and may violate the respective provider's Terms of Service
-- May stop working, change, or be blocked without notice
-- Are used here solely for non-commercial educational demonstration
-- Should be replaced with official APIs if you intend to use this project commercially or in production
-
-### Third-Party Content
-
-News content, Telegram posts, financial data, alert data, drone/missile tracks, map tiles, and all other third-party content belong to their respective publishers, organizations, and data providers. This project does not claim ownership of, or credit for, any third-party content. Market data may be subject to additional redistribution restrictions from upstream data licensors.
-
-### User Responsibility
-
-By using this software, you agree that:
-
-- **You are solely responsible** for ensuring your use complies with all applicable laws and third-party terms of service in your jurisdiction
-- The authors and contributors of this project are **not liable** for any misuse, TOS violations, legal claims, or damages arising from use of this software
-- You will **not use this software** for commercial data redistribution, automated trading, or any purpose that violates the terms of the underlying data providers
-- This software is provided **"as is"** without warranty of any kind
-
-### ADS-B Data Attribution
-
-Military aircraft tracking data is provided by [adsb.lol](https://www.adsb.lol) under the [Open Database License (ODbL 1.0)](https://opendatacommons.org/licenses/odbl/1-0/).
-
-### Map Data Attribution
-
-Basemap tiles © [CARTO](https://carto.com/attribution), map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Country boundary lines from [Natural Earth](https://www.naturalearthdata.com/) (public domain).
-
-### No Endorsement
-
-This project is not affiliated with, endorsed by, or sponsored by any of the data providers, news organizations, governments, or military entities whose data it aggregates.
-
-## License
-
-[MIT](LICENSE)
+- Especificación y criterios de aceptación: [`.factory/SPEC.md`](.factory/SPEC.md)
+- Arquitectura y ADRs: [`.factory/ARCHITECTURE.md`](.factory/ARCHITECTURE.md), [`.factory/ADR/`](.factory/ADR)
+- Backlog y estado: [`.factory/TASKS.md`](.factory/TASKS.md)
+- Auditoría de seguridad: [`.factory/SECURITY_AUDIT.md`](.factory/SECURITY_AUDIT.md)
+- Modelo de datos: [`.factory/DATA_MODEL.md`](.factory/DATA_MODEL.md)
+- Contratos API: [`.factory/API_CONTRACTS.md`](.factory/API_CONTRACTS.md)
+- Registro de fuentes: [`.factory/SOURCE_REGISTRY.md`](.factory/SOURCE_REGISTRY.md)
+- Gobernanza IA: [`.factory/AI_GOVERNANCE.md`](.factory/AI_GOVERNANCE.md)
+- Despliegue y operación: [`.factory/DEPLOYMENT.md`](.factory/DEPLOYMENT.md), [`docs/operations/RUNBOOK.md`](docs/operations/RUNBOOK.md)
+- Informe de auditoría: [`reports/audit/AUDIT_REPORT.md`](reports/audit/AUDIT_REPORT.md)
