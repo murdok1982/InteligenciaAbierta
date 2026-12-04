@@ -69,6 +69,9 @@ export async function GET(req: Request) {
     });
   } catch (err) {
     console.error('NOTAM fetch error:', err);
-    return NextResponse.json({ enabled: true, notams: [], closures: 0, source: 'FAA NOTAM API', error: 'fetch failed', updated: new Date().toISOString() }, { status: 200 });
+    return NextResponse.json(
+      { status: 'degraded', enabled: true, notams: [], closures: 0, source: 'FAA NOTAM API', error: 'notam_unavailable', updated: new Date().toISOString() },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 }
