@@ -76,7 +76,8 @@ export async function readHistory<T = unknown>(
   type: HistoryType,
   fromMs: number,
   toMs: number,
-  conflict?: string
+  conflict?: string,
+  maxRecords = 20_000
 ): Promise<HistoryRecord<T>[]> {
   const dir = dataDir();
   if (!dir) return [];
@@ -98,6 +99,7 @@ export async function readHistory<T = unknown>(
         if (rec._ts < fromMs || rec._ts > toMs) continue;
         if (conflict && rec._conflict !== conflict) continue;
         records.push({ ts: rec._ts, conflict: rec._conflict, data: rec.data });
+        if (records.length >= maxRecords) return records;
       } catch { /* línea corrupta — saltar */ }
     }
   }
