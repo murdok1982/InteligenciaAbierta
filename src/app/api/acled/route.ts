@@ -76,6 +76,9 @@ export async function GET(req: Request) {
     });
   } catch (err) {
     console.error('ACLED fetch error:', err);
-    return NextResponse.json({ enabled: true, events: [], count: 0, source: 'ACLED', error: 'fetch failed', updated: new Date().toISOString() }, { status: 200 });
+    return NextResponse.json(
+      { status: 'degraded', enabled: true, events: [], count: 0, source: 'ACLED', error: 'acled_unavailable', updated: new Date().toISOString() },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 }
