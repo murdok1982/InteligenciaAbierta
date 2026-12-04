@@ -55,6 +55,6 @@ export async function GET(req: Request) {
     });
   } catch (err) {
     console.error('USGS fetch error:', err);
-    return NextResponse.json({ events: [], count: 0, inTheaterCount: 0, source: 'USGS', error: 'fetch failed', updated: new Date().toISOString() }, { status: 200 });
+    return NextResponse.json({ status: 'degraded', events: [], count: 0, inTheaterCount: 0, source: 'USGS', error: 'usgs_unavailable', updated: new Date().toISOString() }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
 }
