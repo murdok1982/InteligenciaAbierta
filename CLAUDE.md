@@ -1,67 +1,40 @@
-# IRONSIGHT
+# INTELIGENCIA ABIERTA — IAO-X
 
-## Overview
-Real-time OSINT command center for monitoring the Middle East conflict. Aggregates open-source intelligence from 50+ sources across news, Telegram, military tracking, financial markets, and more into a single dashboard.
+Plataforma OSINT local-first construida sobre IRONSIGHT (MIT, Nobler Works) y
+mantenida por Gustavo Lobato. Combina el dashboard de conflictos con un núcleo
+de inteligencia: procedencia, modelo canónico, fusión explicable, grafo de
+conocimiento, casos de analista e IA local con citas verificadas.
 
-## Environment
-- **Status**: Open Source / Development
-- **Live URL**: Local only (no hosted version)
-- **Cloud**: None (client-side only)
+## Stack
+Next.js 16 (App Router) · React 19 · TypeScript estricto · Tailwind 3 · Leaflet ·
+Zod · Vitest. Sin base de datos obligatoria: persistencia JSONL con `DATA_DIR`.
 
-## Tech Stack
-- Frontend: Next.js + TypeScript + Tailwind CSS
-- Maps: Leaflet
-- Data: RSS feeds, Telegram scraping, Yahoo Finance, NASA FIRMS
-- No backend - all client-side
-
-## Common Commands
+## Comandos
 ```bash
-# Install dependencies
-npm install
-
-# Development
+npm ci
 npm run dev
-
-# Build
-npm run build
-
-# Start production
+npm run verify       # typecheck + lint + test + build
 npm start
 ```
 
-## Project Structure
-```
-IRONSIGHT/
-├── src/
-│   ├── app/           # Next.js app router
-│   ├── components/    # React components
-│   └── lib/           # Data fetching utilities
-└── public/            # Static assets
-```
+## Estructura
+- `src/app/api/` conectores OSINT + `/api/intel/*` + `/api/cases/*`
+- `src/lib/intel/` canon, registry, normalize, store, fusion, graph, alerts, report, cases
+- `src/lib/ai/` provider local (Ollama/OpenAI-compatible), agentes, prompt-guard, auditoría
+- `src/lib/security/` allowlist anti-SSRF
+- `src/components/intel/` Analyst Workbench (`/intelligence`)
+- `.factory/` SPEC, ARCHITECTURE, TASKS, SECURITY_AUDIT, DATA_MODEL, API_CONTRACTS, AI_GOVERNANCE
 
-## Features
-- Live Intel Feed (20+ RSS sources)
-- Telegram OSINT (27 channels with auto-translation)
-- Interactive Theater Map (aircraft, naval, strikes)
-- Israel Alert Status (Pikud HaOref missile alerts)
-- Conflict Monitor (strikes, defense, diplomatic)
-- Military Airspace Tracking (adsb.lol)
-- Naval Tracker (Persian Gulf, Eastern Med)
-- Defense & Crypto Markets
-- Prediction Markets (Polymarket)
-- Satellite Thermal Detection (NASA FIRMS)
+## Reglas clave
+- Datos públicos de terceros; cada registro conserva procedencia y timestamps UTC.
+- Calidad = completitud, no veracidad. Confianza no calibrada = `null`, nunca porcentajes inventados.
+- La IA local cita evidencia o se abstiene; sin modelo → 503; citas inventadas → 422.
+- No XSS: todo HTML de Leaflet pasa por `esc()`. No SSRF: `fetchUpstream` con allowlist.
+- Modo local de un operador: sin auth multiusuario. No exponer sin proxy TLS + auth.
+- Sin objetivos, trayectorias ni instrucciones operativas.
 
-## Notes
-- No API keys required - all free data sources
-- Client-side only - no backend needed
-- Open source under MIT license
+Ver `AGENTS.md`, `README.md` y `.factory/` para el detalle.
 
 ## graphify
-
-This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
-
-Rules:
-- For codebase questions, first run `graphify query "<question>"` when graphify-out/graph.json exists. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
-- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
-- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
-- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+Si existe `graphify-out/graph.json`, usa `graphify query "<pregunta>"` para
+preguntas de código; `graphify update .` tras modificar código.
