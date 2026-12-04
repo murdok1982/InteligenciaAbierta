@@ -17,6 +17,7 @@ tsconfig.tsbuildinfo
 .env.development
 
 # historial local (DATA_DIR)
+data/
 data-history/
 coverage/
 
