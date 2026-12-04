@@ -250,7 +250,7 @@ export const iranIsrael: ConflictConfig = {
       { url: 'https://rcs.mako.co.il/rss/news-military.xml', name: 'N12', unfiltered: true },
       { url: 'https://rss.walla.co.il/feed/22', name: 'Walla', unfiltered: true },
       { url: 'https://www.thenationalnews.com/arc/outboundfeeds/rss/?outputType=xml', name: 'The National' },
-      { url: 'http://rss.cnn.com/rss/edition_meast.rss', name: 'CNN' },
+      { url: 'https://www.cnn.com/rss/edition_meast.rss', name: 'CNN' },
       { url: 'https://moxie.foxnews.com/google-publisher/world.xml', name: 'Fox News' },
       { url: 'https://feeds.content.dowjones.io/public/rss/RSSWorldNews', name: 'WSJ' },
       { url: 'https://news.google.com/rss/search?q=Iran+Israel+war+military&hl=en-US&gl=US&ceid=US:en', name: 'Google News', unfiltered: true },
