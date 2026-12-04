@@ -50,7 +50,10 @@ export async function GET(req: Request) {
     });
   } catch (err) {
     console.error('Naval tracking error:', err);
-    return NextResponse.json({ totalTracked: 0, ships: [], updated: new Date().toISOString() }, { status: 200 });
+    return NextResponse.json(
+      { status: 'degraded', error: 'naval_unavailable', totalTracked: 0, ships: [], updated: new Date().toISOString() },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 }
 
