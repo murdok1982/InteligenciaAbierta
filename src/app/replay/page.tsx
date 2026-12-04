@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type * as Leaflet from 'leaflet';
 import { useConflict } from '@/lib/conflicts/context';
+import { esc } from '@/lib/escapeHtml';
 
 let L: typeof Leaflet | null = null;
 
@@ -49,7 +50,8 @@ export default function ReplayPage() {
 
   const [data, setData] = useState<Record<LayerType, HistoryRecord[]>>({ strikes: [], alerts: [], drones: [], fires: [] });
   const [enabled, setEnabled] = useState(true);
-  const [loading, setLoading] = useState(true);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const loading = loadedKey !== conflictKey;
   const [range, setRange] = useState<{ min: number; max: number }>({ min: 0, max: 0 });
   const [cursor, setCursor] = useState(0); // epoch ms — se muestran eventos <= cursor
   const [playing, setPlaying] = useState(false);
@@ -60,7 +62,6 @@ export default function ReplayPage() {
 
   // Cargar historial (24 h) del teatro activo
   useEffect(() => {
-    setLoading(true);
     Promise.all(
       LAYERS.map(l =>
         fetch(`/api/history?type=${l.type}&hours=24&conflict=${conflictKey}`, { cache: 'no-store' })
@@ -89,7 +90,7 @@ export default function ReplayPage() {
         setRange({ min: now - 24 * 60 * 60_000, max: now });
         setCursor(now);
       }
-      setLoading(false);
+      setLoadedKey(conflictKey);
     });
   }, [conflictKey]);
 
@@ -124,7 +125,7 @@ export default function ReplayPage() {
         const m = L.circleMarker(coords, {
           radius: 6, color: layer.color, fillColor: layer.color, fillOpacity: 0.4, weight: 1,
         });
-        m.bindPopup(`<div style="font-family:monospace;font-size:11px;color:#000;"><strong>${layer.label}</strong><br/>${recordLabel(layer.type, rec.data)}<br/><em style="color:#888">${new Date(rec.ts).toLocaleString()}</em></div>`);
+        m.bindPopup(`<div style="font-family:monospace;font-size:11px;color:#000;"><strong>${esc(layer.label)}</strong><br/>${esc(recordLabel(layer.type, rec.data))}<br/><em style="color:#888">${esc(new Date(rec.ts).toLocaleString())}</em></div>`);
         m.addTo(layerRef.current);
       }
     }
@@ -156,10 +157,13 @@ export default function ReplayPage() {
     <div className="h-screen flex flex-col overflow-hidden bg-[var(--bg-primary)]">
       <header className="border-b border-[var(--border-color)] bg-[var(--bg-secondary)] px-4 py-1.5 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
-          <Link href="/" className="text-sm font-bold tracking-[3px] text-[var(--cyan)]">IRONSIGHT</Link>
+          <Link href="/" className="text-sm font-bold tracking-[3px] text-[var(--cyan)]">INTELIGENCIA ABIERTA</Link>
           <span className="text-[9px] text-[var(--text-secondary)] tracking-[2px]">REPLAY // LAST 24H</span>
         </div>
-        <Link href="/" className="text-[9px] text-[var(--text-secondary)] hover:text-[var(--cyan)]">← DASHBOARD</Link>
+        <div className="flex items-center gap-4">
+          <Link href="/intelligence" className="text-[9px] text-[var(--text-secondary)] hover:text-[var(--cyan)]">INTEL</Link>
+          <Link href="/" className="text-[9px] text-[var(--text-secondary)] hover:text-[var(--cyan)]">← DASHBOARD</Link>
+        </div>
       </header>
 
       <main className="flex-1 relative min-h-0">
