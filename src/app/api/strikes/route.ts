@@ -3,6 +3,7 @@ import { parseXML, getTextContent } from '@/lib/fetcher';
 import { fetchUpstream } from '@/lib/upstream';
 import { getConflictFromRequest } from '@/lib/conflicts';
 import { recordHistory } from '@/lib/history';
+import { safeHttpUrl } from '@/lib/security/safe-url';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,6 +11,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: Request) {
   const { key, server } = getConflictFromRequest(req);
   const strikes: StrikeEvent[] = [];
+  let failedQueries = 0;
 
   const queries = server.strikeQueries;
 
@@ -59,10 +61,10 @@ export async function GET(req: Request) {
         strikes.push({
           id: `strike-${strikes.length}-${Date.now()}`,
           date: pubDate || new Date().toISOString(),
-          category, severity, title, source, url: link, country,
+          category, severity, title, source, url: safeHttpUrl(link) ?? '', country,
         });
       }
-    } catch { continue; }
+    } catch { failedQueries += 1; continue; }
   }
 
   // Deduplicate
@@ -75,6 +77,10 @@ export async function GET(req: Request) {
   });
 
   deduped.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+  if (queries.length > 0 && failedQueries === queries.length) {
+    return NextResponse.json({ status: 'degraded', error: 'strikes_unavailable', events: [] }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
 
   const top = deduped.slice(0, 25);
   recordHistory('strikes', key, top);
