@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { fetchWithTimeout } from '@/lib/fetcher';
 import { getBreakerStates } from '@/lib/upstream';
+import { checkUpstreamUrl } from '@/lib/security/upstream-policy';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +28,10 @@ export async function GET() {
   const results = await Promise.all(
     PROBES.map(async (probe) => {
       const start = Date.now();
+      // Probes are constants, but apply the same SSRF policy for consistency.
+      if (!checkUpstreamUrl(probe.url).ok) {
+        return { name: probe.name, ok: false, status: 0, ms: 0, error: 'blocked_by_upstream_policy' };
+      }
       try {
         const res = await fetchWithTimeout(probe.url, {
           timeout: PROBE_TIMEOUT,
