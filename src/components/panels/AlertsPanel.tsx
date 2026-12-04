@@ -18,6 +18,7 @@ interface AlertData {
     active: boolean;
   }[];
   lastChecked: string;
+  dataStatus?: 'OK' | 'DEGRADED' | 'NOT_APPLICABLE';
 }
 
 interface DroneTrack {
@@ -105,6 +106,7 @@ export default function AlertsPanel() {
   }, []);
 
   const isActive = data?.status === 'ACTIVE';
+  const isDegraded = data?.dataStatus === 'DEGRADED';
   const hasThreat = isActive || drones.length > 0;
 
   return (
@@ -116,7 +118,7 @@ export default function AlertsPanel() {
         <span
           className="status-dot"
           style={{
-            background: hasThreat ? 'var(--red)' : 'var(--green)',
+            background: hasThreat ? 'var(--red)' : isDegraded ? 'var(--amber)' : 'var(--green)',
             animation: hasThreat ? 'pulse-dot 0.5s ease-in-out infinite' : undefined,
           }}
         />
@@ -141,11 +143,11 @@ export default function AlertsPanel() {
             {soundEnabled ? '🔔' : '🔕'}
           </button>
           <span className="text-[9px] font-normal normal-case tracking-normal"
-            style={{ color: hasThreat ? 'var(--red)' : 'var(--green)' }}
+            style={{ color: hasThreat ? 'var(--red)' : isDegraded ? 'var(--amber)' : 'var(--green)' }}
           >
             {hasThreat
               ? `${data?.activeCount || 0} ALERT${drones.length ? ` · ${drones.length} TRK` : ''}`
-              : 'ALL CLEAR'}
+              : isDegraded ? 'SOURCE DEGRADED' : 'ALL CLEAR'}
           </span>
         </div>
       </div>
@@ -226,11 +228,15 @@ export default function AlertsPanel() {
                 <path d="M9 12l2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </div>
-            <div className="text-sm font-bold text-[var(--green)] mb-1">ALL CLEAR</div>
+            <div className="text-sm font-bold mb-1" style={{ color: isDegraded ? 'var(--amber)' : 'var(--green)' }}>
+              {isDegraded ? 'ALERT STATE UNKNOWN' : 'ALL CLEAR'}
+            </div>
             <div className="text-[9px] text-[var(--text-secondary)] text-center">
-              {config.server.alertProvider
-                ? `No active alerts from ${alertSystemName}`
-                : `No public air-raid siren feed available for this theater`}
+              {isDegraded
+                ? `No se pudo consultar ${alertSystemName}. La ausencia de datos NO significa calma.`
+                : config.server.alertProvider
+                  ? `No active alerts from ${alertSystemName}`
+                  : `No public air-raid siren feed available for this theater`}
             </div>
             <div className="text-[8px] text-[var(--text-secondary)] mt-2">
               Polling every 5s • Last: {data?.lastChecked ? new Date(data.lastChecked).toLocaleTimeString() : '...'}
