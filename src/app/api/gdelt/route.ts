@@ -48,6 +48,6 @@ export async function GET() {
     });
   } catch (err) {
     console.error('GDELT fetch error:', err);
-    return NextResponse.json({ events: [], count: 0, source: 'GDELT Project', error: 'fetch failed', updated: new Date().toISOString() }, { status: 200 });
+    return NextResponse.json({ status: 'degraded', events: [], count: 0, source: 'GDELT Project', error: 'gdelt_unavailable', updated: new Date().toISOString() }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
 }
