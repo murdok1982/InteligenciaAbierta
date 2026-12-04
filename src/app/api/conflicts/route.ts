@@ -68,6 +68,10 @@ export async function GET(req: Request) {
     })
   );
 
+  if (results.length > 0 && results.every(r => r.status === 'rejected') && allEvents.length === 0) {
+    return NextResponse.json({ status: 'degraded', error: 'conflicts_unavailable', events: [] }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
+
   for (const r of results) {
     if (r.status === 'fulfilled') allEvents.push(...r.value);
   }
