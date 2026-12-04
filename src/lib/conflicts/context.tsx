@@ -25,6 +25,9 @@ export function ConflictProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
+      // Read persisted preference after mount to avoid an SSR hydration
+      // mismatch. This is a one-shot synchronisation with an external store.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (isConflictKey(stored) && stored !== key) setKey(stored);
     } catch {
       // localStorage unavailable — stay on default
