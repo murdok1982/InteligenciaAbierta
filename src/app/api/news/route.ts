@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { parseXML, getTextContent } from '@/lib/fetcher';
 import { fetchUpstream } from '@/lib/upstream';
 import { isHebrew, translateFreeText } from '@/lib/hebrew';
+import { safeHttpUrl } from '@/lib/security/safe-url';
 import { getConflictFromRequest } from '@/lib/conflicts';
 import type { NewsItem } from '@/types';
 
@@ -9,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export const revalidate = 0;
 
-async function fetchRSS(feedUrl: string, source: string): Promise<NewsItem[]> {
+async function fetchRSS(feedUrl: string, source: string): Promise<NewsItem[] | null> {
   try {
     const res = await fetchUpstream(feedUrl, {
       timeout: 8000,
@@ -59,7 +60,9 @@ async function fetchRSS(feedUrl: string, source: string): Promise<NewsItem[]> {
 
       results.push({
         title,
-        link,
+        titleOriginal: title,
+        titleIsTranslated: false,
+        link: safeHttpUrl(link) ?? '',
         source,
         pubDate,
         category: getTextContent(item, 'category') || undefined,
@@ -67,7 +70,7 @@ async function fetchRSS(feedUrl: string, source: string): Promise<NewsItem[]> {
     }
     return results;
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -91,10 +94,18 @@ export async function GET(req: Request) {
     feeds.map(feed => fetchRSS(feed.url, feed.name))
   );
 
-  const allNews: NewsItem[] = results
-    .filter((r): r is PromiseFulfilledResult<NewsItem[]> => r.status === 'fulfilled')
-    .flatMap(r => r.value)
-    .filter(isRelevant);
+  const fulfilled = results.filter(
+    (r): r is PromiseFulfilledResult<NewsItem[]> => r.status === 'fulfilled' && r.value !== null,
+  );
+  const allNews: NewsItem[] = fulfilled.flatMap(r => r.value).filter(isRelevant);
+
+  // No feed answered: this is a degraded source, not "zero news".
+  if (feeds.length > 0 && fulfilled.length === 0) {
+    return NextResponse.json(
+      { status: 'degraded', error: 'news_unavailable', items: [] },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
 
   // Translate Hebrew titles to English
   const hebrewItems = allNews.filter(item => isHebrew(item.title));
@@ -104,7 +115,16 @@ export async function GET(req: Request) {
     );
     translations.forEach((result, i) => {
       if (result.status === 'fulfilled' && result.value !== hebrewItems[i].title) {
-        hebrewItems[i].title = result.value;
+        const item = hebrewItems[i];
+        // The original headline is preserved next to the translation.
+        item.titleOriginal = item.titleOriginal ?? item.title;
+        item.title = result.value;
+        item.titleIsTranslated = true;
+        item.translation = {
+          provider: 'google-translate-unofficial',
+          at: new Date().toISOString(),
+          quality: 'unverified',
+        };
       }
     });
   }
