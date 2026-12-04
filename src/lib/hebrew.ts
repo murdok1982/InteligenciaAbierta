@@ -101,18 +101,31 @@ export function isHebrew(text: string): boolean {
 export async function translateFreeText(text: string): Promise<string> {
   if (!text) return text;
 
-  try {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(text)}`;
+  // Translation is best-effort: the original text is always preserved by the
+  // caller. Bound input, output size and time so a feed cannot abuse it.
+  const input = text.slice(0, 2_000);
 
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(3000),
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+  try {
+    const { fetchWithTimeout, readTextWithLimit } = await import('./fetcher');
+    const { checkUpstreamUrl } = await import('./security/upstream-policy');
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(input)}`;
+
+    const res = await fetchWithTimeout(url, {
+      timeout: 3_000,
+      headers: { 'User-Agent': 'InteligenciaAbierta/1.0' },
     });
 
     if (!res.ok) return text;
+    // Never follow a redirect outside the allowlisted translation host.
+    if (res.url && !checkUpstreamUrl(res.url).ok) return text;
 
-    const data = await res.json();
-    const translated = (data[0] as [string][]).map((part: [string]) => part[0]).join('');
+    const body = await readTextWithLimit(res, 256 * 1024);
+    const data = JSON.parse(body) as unknown;
+    if (!Array.isArray(data) || !Array.isArray(data[0])) return text;
+
+    const translated = (data[0] as [string][])
+      .map(part => (Array.isArray(part) ? part[0] : ''))
+      .join('');
     return translated || text;
   } catch {
     return text;
