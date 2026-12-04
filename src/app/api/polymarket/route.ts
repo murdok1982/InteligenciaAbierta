@@ -19,12 +19,18 @@ export async function GET(req: Request) {
     );
 
     if (!res.ok) {
-      return NextResponse.json({ markets: [], error: 'API error' }, { status: 200 });
+      return NextResponse.json(
+        { status: 'degraded', markets: [], error: 'polymarket_unavailable' },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } }
+      );
     }
 
     const raw: unknown = await res.json();
     if (!Array.isArray(raw)) {
-      return NextResponse.json({ markets: [], error: 'Invalid payload' }, { status: 200 });
+      return NextResponse.json(
+        { status: 'degraded', markets: [], error: 'invalid_payload' },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } }
+      );
     }
     const data = raw
       .map(m => polymarketMarketSchema.safeParse(m))
@@ -72,6 +78,9 @@ export async function GET(req: Request) {
       headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=60' },
     });
   } catch {
-    return NextResponse.json({ markets: [], error: 'Fetch failed' }, { status: 200 });
+    return NextResponse.json(
+      { status: 'degraded', markets: [], error: 'polymarket_unavailable' },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 }
