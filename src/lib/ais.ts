@@ -18,11 +18,18 @@ export interface LiveVessel {
 
 const vessels = new Map<string, LiveVessel>();
 const MAX_VESSELS = 5000;
+const MAX_STATIC_ENTRIES = 10_000;
+const MAX_MESSAGE_BYTES = 1_000_000;
 const STALE_MS = 30 * 60_000; // descartar posiciones de más de 30 min
 const PRUNE_EVERY_MS = 5 * 60_000;
+const BASE_RECONNECT_MS = 5_000;
+const MAX_RECONNECT_MS = 60_000;
 
 let started = false;
 let lastPrune = 0;
+let reconnectAttempts = 0;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let activeSocket: WebSocket | null = null;
 
 function allBBoxes(): BBox[] {
   return Object.values(CONFLICTS).map(c => c.server.flightsBBox);
@@ -91,10 +98,22 @@ function handleMessage(raw: string) {
   if (typeof lat !== 'number' || typeof lon !== 'number') return;
   if (lat === 91 || lon === 181) return; // valores AIS "no disponible"
 
-  if (vessels.size >= MAX_VESSELS) prune();
+  if (vessels.size >= MAX_VESSELS) {
+    prune();
+    // If still full, evict the oldest position (Map keeps insertion order).
+    if (vessels.size >= MAX_VESSELS) {
+      const oldest = vessels.keys().next().value;
+      if (oldest !== undefined) vessels.delete(oldest);
+    }
+  }
+
+  // Bound the static metadata maps independently of position pruning.
+  if (names.size > MAX_STATIC_ENTRIES) names.clear();
+  if (types.size > MAX_STATIC_ENTRIES) types.clear();
+
   vessels.set(mmsi, {
     mmsi,
-    name: (names.get(mmsi) ?? meta?.ShipName ?? '').trim(),
+    name: (names.get(mmsi) ?? meta?.ShipName ?? '').trim().slice(0, 120),
     lat,
     lon,
     speed: pos?.Sog ?? 0,
@@ -105,11 +124,30 @@ function handleMessage(raw: string) {
   prune();
 }
 
+export function reconnectDelayMs(attempt: number, random: () => number = Math.random): number {
+  const base = Math.min(BASE_RECONNECT_MS * 2 ** Math.max(0, attempt), MAX_RECONNECT_MS);
+  return base * (0.8 + random() * 0.4);
+}
+
+function scheduleReconnect(apiKey: string) {
+  if (reconnectTimer) return;
+  const delay = reconnectDelayMs(reconnectAttempts);
+  reconnectAttempts = Math.min(reconnectAttempts + 1, 10);
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    connect(apiKey);
+  }, delay);
+}
+
 function connect(apiKey: string) {
+  if (activeSocket) return;
+
   const ws = new WebSocket('wss://stream.aisstream.io/v0/stream');
+  activeSocket = ws;
 
   ws.on('open', () => {
-    // Suscribirse a los bounding boxes de todos los teatros configurados
+    reconnectAttempts = 0;
+    // Subscribe to the bounding boxes of every configured theater.
     const boxes = allBBoxes().map(b => [[b.latMin, b.lonMin], [b.latMax, b.lonMax]]);
     ws.send(JSON.stringify({
       APIKey: apiKey,
@@ -118,11 +156,15 @@ function connect(apiKey: string) {
     }));
   });
 
-  ws.on('message', (data: WebSocket.RawData) => handleMessage(data.toString()));
+  ws.on('message', (data: WebSocket.RawData) => {
+    const size = Array.isArray(data) ? data.reduce((n, b) => n + b.byteLength, 0) : data.byteLength;
+    if (size > MAX_MESSAGE_BYTES) return; // ignore oversized frames
+    handleMessage(data.toString());
+  });
 
   ws.on('close', () => {
-    // Reconexión con espera
-    setTimeout(() => connect(apiKey), 15_000);
+    if (activeSocket === ws) activeSocket = null;
+    scheduleReconnect(apiKey);
   });
 
   ws.on('error', (err) => {
